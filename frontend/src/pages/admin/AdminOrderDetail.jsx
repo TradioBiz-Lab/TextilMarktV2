@@ -42,7 +42,7 @@ import { MeasuredSection } from '../quality/MeasureSheet.jsx'
 const BULK_EDIT_COLS = '170px 168px 168px 150px 78px minmax(120px, 1fr) 30px 64px'
 
 export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onInitialStageUsed, onOpenMo, onOpenOrder, onBack }) {
-  const { currentUser, orders, masterOrders, docs, users, loading, updateAssignment, updateStage, uploadDoc, getDocData, refreshOrders, editOrder, deleteOrder, startPlan,
+  const { currentUser, orders, masterOrders, docs, users, loading, updateAssignment, updateStage, uploadDoc, getDocData, refreshOrders, refreshDocs, editOrder, deleteOrder, startPlan,
     addStageUpdate, addStageMaterial, updateStageMaterial, removeStageMaterial,
     addStageItem, updateStageItem, removeStageItem, addAssignment, reassignAssignment, insertStage, moveStage, bulkUpdateStages, escalateOrder } = useApp()
   const toast = useToast()
@@ -950,7 +950,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                   <span style={{ fontSize: 12, color: T.textMuted }}>{runs.length} runs of this style</span>
                 </label>
               )}
-              {caps.isAdmin && <ColourQuestions order={order} questions={unknownColours(order, runs)} onDone={refreshOrders} />}
+              {caps.isAdmin && <ColourQuestions order={order} questions={unknownColours(order, runs)} onDone={() => Promise.all([refreshOrders(), refreshDocs()])} />}
               {(() => {
                 const lbl = { display: 'block', fontSize: 10, fontWeight: 700, color: T.textLight, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 2 }
                 const val = { fontSize: 14, fontWeight: 700, color: T.text, fontVariantNumeric: 'tabular-nums', letterSpacing: '0.01em', wordBreak: 'break-word' }

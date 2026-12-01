@@ -51,7 +51,7 @@ export function buildSearchIndex({ orders = [], masterOrders = [] } = {}) {
     const mo = moById[o.masterOrderId]
     const older = runs.filter(r => r.id !== o.id)
     return {
-      kind: 'style', id: o.id, order: o,
+      kind: 'style', id: o.id, order: o, runIds: runs.map(r => r.id),
       title: o.product || o.id,
       sub: [o.styleNumber, o.buyerCompany, mo?.orderName, o.totalQty ? `${Number(o.totalQty).toLocaleString('en-IN')} pcs` : '', runs.length > 1 ? `${runs.length} runs` : ''].filter(Boolean).join(' · '),
       badge: badgeOf(o),
@@ -97,5 +97,6 @@ export function searchItems(index, query, limit = 8) {
     .filter(r => r.score > 0)
     .sort((a, b) => b.score - a.score || (a.item.kind === 'master_order' ? -1 : 1) - (b.item.kind === 'master_order' ? -1 : 1) || a.item.title.localeCompare(b.item.title))
     .slice(0, limit)
-    .map(r => r.item)
+    // A style opens on its current run, unless the words typed are another run's own ID: then that run opens.
+    .map(r => { const exact = (r.item.runIds || []).find(id => low(id) === low(query)); return exact && exact !== r.item.id ? { ...r.item, id: exact } : r.item })
 }

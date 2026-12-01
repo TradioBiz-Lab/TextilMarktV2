@@ -280,7 +280,7 @@ export function BomSection({ order: own, inFolder = false, styleFrom = null, sty
       {carried && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12.5, color: T.text, background: T.infoBg, border: `1px solid ${T.infoBorder}`, borderRadius: 8, padding: '7px 10px', marginBottom: 8 }}>
           <span style={{ flex: 1, minWidth: 180 }}>The style's list, from <b>{styleFromName || 'an earlier run'}</b>. This run has no list of its own yet, so nothing can be ticked here.</span>
-          {caps.editBom && <Btn size="sm" disabled={taking} onClick={async () => {
+          {caps.editBom && <Btn size="sm" disabled={taking || bom.items.some(i => i.hasImage && !images[i.id])} title="Copies the items, vendors and pictures onto this run" onClick={async () => {
             setTaking(true)
             try {
               // Quantities for the order are that run's own, so they are left out; pictures come across (one shared file each).

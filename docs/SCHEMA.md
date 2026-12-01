@@ -110,7 +110,10 @@ Uses a human-readable custom string `_id` for traceability.
                                   uploaded JPEG/PNG/WebP (data URL, under 1MB) or an http(s) link;
                                   `colourway` is one of `colourways[].name` or "". The first photo is
                                   the main one: writing `photos` also sets imageDataUrl / imageUrl.
-  colourways    [{name, code}]    max 40 — the colours this style is made in. `code` optionally
+  colourways    [{name, code}]    (each also has `origin`: '' | 'carried' | 'new', what Tradio said about a colour name a replen
+                                  brought that the style did not have: the same colour renamed, or a new one needing a lab dip;
+                                  set by POST /api/orders/:id/colours/resolve and kept across edits)
+                                  max 40 — the colours this style is made in. `code` optionally
                                   carries a Pantone TPX/TCX reference. Held at order level so
                                   per-colour stages (dyeing, lab dips, FPT/GPT) generate their
                                   checklist items from one list instead of the names being
@@ -856,6 +859,12 @@ own dates. Either one only fills an empty plan (nothing but the Delivery step).
 Empty means the standard SS/FW list.
 
 ---
+
+
+**Two per customer at most (since Dec 2026):** `kind: 'production' | 'replen'`, unique on `{ buyerId, kind }`. A record with no
+`kind` is the production plan. The plan of a replen (`Order.replenOf` set) is saved as the replen plan and a replen run is
+given it (`planTemplateFor`), falling back to the production plan when none is saved. A database from before this still has
+the unique index `buyerId_1`: drop it by hand (`db.plantemplates.dropIndex('buyerId_1')`), or saving the second plan answers 409.
 
 ## 12. `manufacturers` (the Partner Directory, shown as "Partners")
 

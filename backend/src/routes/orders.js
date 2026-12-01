@@ -3099,7 +3099,9 @@ router.post('/:id', requireAuth, requireAdmin, updateLimiter, async (req, res) =
         if (hex && !/^#[0-9a-fA-F]{6}$/.test(hex)) return res.status(400).json({ error: `Invalid swatch colour for "${name}" - must be a hex colour like #2C3E50` })
         const code = (typeof c === 'object' && c?.code ? String(c.code).trim() : '')
         if (code.length > 40) return res.status(400).json({ error: `Pantone reference too long for "${name}" (max 40 characters)` })
-        next.push({ name, code, hex })
+        // What was said about a colour on a replen (renamed, or new) stays with it when the style is edited.
+        const before = (existing.colourways || []).find(x => x.name.toLowerCase() === name.toLowerCase())
+        next.push({ name, code, hex, origin: before?.origin || '' })
       }
       if (next.length > 40) return res.status(400).json({ error: 'Too many colourways (max 40)' })
       updates.colourways = next
@@ -3379,9 +3381,16 @@ router.post('/:id/colours/resolve', requireAuth, requireAdmin, updateLimiter, as
     const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
     const at = (order.colourways || []).findIndex(c => same(c.name, colour))
     if (typeof colour !== 'string' || at === -1) return res.status(400).json({ error: 'That colour is not on this run' })
+    // Only a replen is asked: the first order of a style has no earlier name to compare with.
+    if (!order.replenOf) return res.status(400).json({ error: 'This is the first order of the style, so its colours are not in question' })
     const name = order.colourways[at].name
     const others = (await styleRunIds(order)).filter(id => id !== String(order._id))
     if (isNew === true) {
+      // The lab dip steps go on a plan, so there must be one: answering before a factory is given would add nothing
+      // and still close the question.
+      if (!(order.assignments || []).length) return res.status(400).json({ error: 'Give this run its factory and plan first, then say the colour is new: its lab dip steps go on that plan' })
+      const blocked = await waitingFloorUpdates(order._id)
+      if (blocked) return res.status(400).json({ error: blocked })
       for (const a of order.assignments || []) {
         if ((a.stages || []).some(s => same(s.name, `Lab Dip Approval - ${name}`))) continue
         const today = getToday()
@@ -3420,10 +3429,11 @@ router.post('/:id/colours/resolve', requireAuth, requireAdmin, updateLimiter, as
 // Every run of the style an order belongs to (the first order of it and each replen, at any depth), as ids.
 async function styleRunIds(order) {
   let root = order; const seen = new Set()
-  while (root?.replenOf && !seen.has(String(root._id))) { seen.add(String(root._id)); const up = await Order.findById(root.replenOf, 'replenOf buyerId').lean(); if (!up) break; root = up }
+  // Never outside the customer: a chain that pointed at another customer's order stops there.
+  while (root?.replenOf && !seen.has(String(root._id))) { seen.add(String(root._id)); const up = await Order.findOne({ _id: root.replenOf, buyerId: order.buyerId }, 'replenOf buyerId').lean(); if (!up) break; root = up }
   const ids = [String(root._id)]; let frontier = ids
   for (let depth = 0; depth < 30 && frontier.length; depth++) {
-    const next = (await Order.find({ replenOf: { $in: frontier } }, '_id').lean()).map(o => String(o._id)).filter(id => !ids.includes(id))
+    const next = (await Order.find({ replenOf: { $in: frontier }, buyerId: order.buyerId }, '_id').lean()).map(o => String(o._id)).filter(id => !ids.includes(id))
     ids.push(...next); frontier = next
   }
   return ids

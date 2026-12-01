@@ -20,7 +20,7 @@ export function ColourQuestions({ order, questions, onDone }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '0 0 12px' }}>
       {questions.map(q => {
-        const was = pick[q.name] ?? q.mayBe[0] ?? ''
+        const was = q.mayBe.includes(pick[q.name]) ? pick[q.name] : q.mayBe[0] ?? ''   // a name another answer just renamed is no longer offered
         return (
           <div key={q.name} role="group" aria-label={`Colour ${q.name}`} style={{ border: `1px solid ${T.warningBorder}`, background: T.warningBg, borderRadius: 10, padding: '9px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ fontSize: 13, color: T.text }}><b>{q.name}</b> is a colour name this style has not had before. Is it one of its colours under a new name, or a new colour?</div>

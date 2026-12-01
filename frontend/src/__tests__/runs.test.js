@@ -16,7 +16,9 @@ describe('a style and its replens are one style with several runs', () => {
   test('a replen of a replen still belongs to the first order of the style', () => {
     const byId = Object.fromEntries(all.map(o => [o.id, o]))
     expect([first, again, third, other].map(o => styleIdOf(o, byId))).toEqual(['CB-DRESS-001', 'CB-DRESS-001', 'CB-DRESS-001', 'CB-SHIRT-006'])
-    expect(styleIdOf({ id: 'X', replenOf: 'not-loaded' }, byId)).toBe('X')
+    // A replen whose first order is not loaded still names it, so two such replens are one style.
+    expect(styleIdOf({ id: 'X', replenOf: 'not-loaded' }, byId)).toBe('not-loaded')
+    expect(runsOf({ id: 'X', replenOf: 'gone' }, [{ id: 'X', replenOf: 'gone' }, { id: 'Y', replenOf: 'gone' }]).map(r => r.id).sort()).toEqual(['X', 'Y'])
   })
   test('the runs of a style, newest first, from any one of them', () => {
     for (const o of [first, again, third]) expect(runsOf(o, all).map(r => r.id)).toEqual(['CB-DRESS-011', 'CB-DRESS-008', 'CB-DRESS-001'])
@@ -42,8 +44,10 @@ describe('a style and its replens are one style with several runs', () => {
     expect(hits.map(h => h.id)).toEqual(['CB-DRESS-008'])
     expect(hits[0].sub).toContain('3 runs')
     // An older run's own ID still finds the style.
-    expect(searchItems(idx, 'CB-DRESS-001').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-008'])
-    expect(searchItems(idx, 'CB-DRESS-011').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-008'])
+    // Part of an older run's ID still finds the style; the whole of a run's own ID opens that run.
+    expect(searchItems(idx, 'DRESS-001').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-008'])
+    expect(searchItems(idx, 'CB-DRESS-001').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-001'])
+    expect(searchItems(idx, 'cb-dress-011').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-011'])
   })
   test('a run shows the style papers filed on its other runs, but not their step papers or measured garments', () => {
     const docs = [
@@ -75,5 +79,10 @@ describe('a style and its replens are one style with several runs', () => {
     // Answered: nothing left to ask. A style ordered once is never asked.
     expect(unknownColours({ ...nov, colourways: [{ name: 'Olive Pop', origin: 'carried' }] }, [nov, h2])).toEqual([])
     expect(unknownColours(h2, [h2])).toEqual([])
+    // The first order is never asked about a colour a later run dropped or renamed, and a run is not compared with later ones.
+    expect(unknownColours(h2, [nov, h2])).toEqual([])
+    const early = { id: 'B', replenOf: 'A', createdAt: '2026-09-01', colourways: [{ name: 'Olivine' }, { name: 'Teal' }] }
+    const late = { id: 'C', replenOf: 'A', createdAt: '2026-11-01', colourways: [{ name: 'Mustard' }] }
+    expect(unknownColours(early, [late, early, { ...h2, createdAt: '2026-07-01' }]).map(q => q.name)).toEqual(['Teal'])
   })
 })

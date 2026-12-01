@@ -59,4 +59,38 @@ describe('a colour name the style did not have', () => {
     assert.equal((await resolve({ colour: 'Olive Pop' })).status, 400, 'neither answer given')
     for (const who of [buyer, mfr]) assert.equal((await as(who).post('/api/orders/AGAIN-001/colours/resolve', { colour: 'Rust', isNew: true })).status, 403)
   })
+
+  test('the first order of a style is never asked, so a delivered plan cannot gain lab dip steps', async () => {
+    const { master } = await arrange()
+    const before = (await Order.findById('FIRST-001').lean()).assignments[0].stages.length
+    for (const body of [{ colour: 'Peacoat', isNew: true }, { colour: 'Olivine', sameAs: 'Olive Pop' }])
+      assert.equal((await as(master).post('/api/orders/FIRST-001/colours/resolve', body)).status, 400)
+    assert.equal((await Order.findById('FIRST-001').lean()).assignments[0].stages.length, before)
+    assert.deepEqual((await Order.findById('AGAIN-001').lean()).colourways.map(c => c.name), ['Olive Pop', 'Rust'])
+  })
+
+  test('a new colour needs a plan to put its lab dip on: with no factory yet the question stays open', async () => {
+    const { master, buyer, resolve } = await arrange()
+    await Order.updateOne({ _id: 'AGAIN-001' }, { $set: { assignments: [], phase: 'replen' } }, { runValidators: false })
+    const r = await resolve({ colour: 'Rust', isNew: true })
+    assert.equal(r.status, 400); assert.match(r.body.error, /factory and plan first/)
+    assert.equal((await Order.findById('AGAIN-001').lean()).colourways.find(c => c.name === 'Rust').origin || '', '')
+  })
+
+  test('an answer stays with the colour when the style is edited', async () => {
+    const { master, resolve } = await arrange()
+    assert.equal((await resolve({ colour: 'Rust', isNew: true })).status, 200)
+    const edited = await as(master).post('/api/orders/AGAIN-001', { colourways: [{ name: 'Olive Pop', code: '', hex: '' }, { name: 'rust', code: '18-1248', hex: '' }] })
+    assert.equal(edited.status, 200, JSON.stringify(edited.body))
+    assert.deepEqual(edited.body.colourways.map(c => [c.name, c.origin]), [['Olive Pop', ''], ['rust', 'new']])
+  })
+
+  test('runs are never taken from another customer', async () => {
+    const { master, mfr, resolve } = await arrange()
+    const stranger = await makeBuyer()
+    assert.equal((await as(master).post('/api/orders', { ...orderPayload({ id: 'OTHER-001', buyerId: stranger._id, mfrId: mfr._id }), colourways: ['Olivine'] })).status, 201)
+    await Order.updateOne({ _id: 'OTHER-001' }, { $set: { replenOf: 'FIRST-001' } })
+    assert.equal((await resolve({ colour: 'Olive Pop', sameAs: 'Olivine' })).status, 200)
+    assert.deepEqual((await Order.findById('OTHER-001').lean()).colourways.map(c => c.name), ['Olivine'], "another customer's style keeps its name")
+  })
 })

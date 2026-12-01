@@ -62,6 +62,8 @@ router.post('/:buyerId', requireAuth, requireAdmin, async (req, res) => {
     await AuditLog.create({ byUser: req.user.id, action: 'Plan Template Saved', detail: `${buyer.company}: ${kind} plan, ${steps.length} steps from ${order._id} by ${req.user.name}` })
     res.json(out(saved, kind))
   } catch (err) {
+    // A database that still enforces "one plan per customer" (the index from before there were two kinds).
+    if (err?.code === 11000) return res.status(409).json({ error: 'This customer already has a saved plan and the database still allows only one. Ask Tradio tech to lift that rule, then save again.' })
     console.error('[plan-templates]', err)
     res.status(500).json({ error: 'Server error' })
   }

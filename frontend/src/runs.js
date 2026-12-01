@@ -5,8 +5,10 @@ import { phaseOf, styleStatus, PHASE_LABEL, fmtDate } from './constants.js'
 
 /** The id of the style a run belongs to: the first order in its chain of replens (itself when it reorders nothing). */
 export function styleIdOf(order, byId) {
+  // The chain is followed to the style it reorders even when that order is not among the ones loaded (a factory that
+  // makes two replens of a style but not its first order): the two still share the id they both point at.
   let o = order; const seen = new Set()
-  while (o?.replenOf && byId[o.replenOf] && !seen.has(o.id)) { seen.add(o.id); o = byId[o.replenOf] }
+  while (o?.replenOf && !seen.has(o.id)) { seen.add(o.id); if (!byId[o.replenOf]) return o.replenOf; o = byId[o.replenOf] }
   return o?.id ?? order?.id
 }
 
@@ -75,10 +77,13 @@ const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || 
 /**
  * The colours of a run that the style did not have under that name, and nobody has yet said what they are: for each,
  * the names the style's other runs use that this run does not (what it may have been called before).
- * [{ name, mayBe: ['Olivine', ...] }]. Empty for a style ordered once.
+ * [{ name, mayBe: ['Olivine', ...] }]. Only a replen is asked, and only against the runs that came before it: the first
+ * order of a style, or an older run whose colour a later one dropped, is never asked about its own colours.
  */
 export function unknownColours(order, runs) {
-  const others = (runs || []).filter(r => r.id !== order?.id)
+  if (!order?.replenOf) return []
+  const at = new Date(order.createdAt || 0).getTime()
+  const others = (runs || []).filter(r => r.id !== order.id && new Date(r.createdAt || 0).getTime() <= at)
   if (!others.length) return []
   const known = []
   for (const r of others) for (const c of r.colourways || []) if (!known.some(n => sameName(n, c.name))) known.push(c.name)
