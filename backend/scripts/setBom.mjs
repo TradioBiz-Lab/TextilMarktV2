@@ -5,10 +5,14 @@
 //   node --env-file=.env.sandbox scripts/setBom.mjs --id=STYLE --file=scripts/data/bom-x.json            dry run
 //   node --env-file=.env.sandbox scripts/setBom.mjs --id=STYLE --file=scripts/data/bom-x.json --apply    write it
 //
-// The file: { "styleNo": "4702", "items": [{ "section", "name", "description", "perPiece", "forOrder" }] }.
+// The file: { "styleNo": "4702", "items": [{ "section", "name", "description", "perPiece", "forOrder", "image" }] }.
+// `image` is optional: the name of a JPEG, PNG or WebP in the `bom-images` folder beside the file, so one picture of a
+// trim (a main label, the hang tag, the polybag print) serves every style that uses it. Leaving it out keeps the picture
+// the item has; "image": null removes it.
 // `styleNo` must be part of the style's own number, so a list is never put on the wrong style.
 // Production needs CONFIRM_DB=<its exact name> as well (see partners-shared.mjs), and nobody should do that without asking.
 import fs from 'node:fs'
+import path from 'node:path'
 import mongoose from 'mongoose'
 import { Order } from '../src/models/Order.js'
 import { BomImage } from '../src/models/BomImage.js'
@@ -28,7 +32,15 @@ if (!want.styleNo || !String(o.styleNumber || '').includes(want.styleNo)) fail(`
 const admin = await mongoose.connection.collection('users').findOne({ role: 'admin', name: by }, { projection: { name: 1 } })
 if (!admin) fail(`No admin called "${by}" (give --by=).`)
 const old = new Map((o.bom?.items || []).map(i => [i.name.toLowerCase(), i.id]))
-const cleaned = cleanBom({ items: want.items.map(i => ({ ...i, id: old.get(String(i.name || '').trim().toLowerCase()) })) }, o.bom)
+const MIME = { '.jpg': 'jpeg', '.jpeg': 'jpeg', '.png': 'png', '.webp': 'webp' }
+const picture = name => {
+  if (name === null || name === undefined) return name
+  const f = path.join(path.dirname(file), 'bom-images', path.basename(String(name)))
+  const kind = MIME[path.extname(f).toLowerCase()]
+  if (!kind || !fs.existsSync(f)) fail(`Picture "${name}" is not a JPEG, PNG or WebP in ${path.dirname(f)}.`)
+  return `data:image/${kind};base64,${fs.readFileSync(f).toString('base64')}`
+}
+const cleaned = cleanBom({ items: want.items.map(i => ({ ...i, id: old.get(String(i.name || '').trim().toLowerCase()), image: picture(i.image) })) }, o.bom)
 if (cleaned.error) fail(cleaned.error)
 for (const i of want.items) for (const [k, max] of [['name', 120], ['description', 200], ['perPiece', 40], ['forOrder', 40], ['section', 60]])
   if (String(i[k] || '').trim().length > max) fail(`"${i.name}": ${k} is longer than ${max} characters and would be cut.`)
@@ -36,13 +48,14 @@ say(`${id}  ${o.product} (${o.styleNumber})  ${o.totalQty} pcs: ${o.bom?.items?.
 let sec = null
 for (const i of cleaned.items) {
   if (i.section !== sec) { sec = i.section; say(`  ${sec.toUpperCase()}`) }
-  say(`    ${i.name}  |  ${i.description}  |  per piece: ${i.perPiece || '-'}  |  for the order: ${i.forOrder || '-'}${i.checks.length ? `  (${i.checks.length} tick(s) kept)` : ''}`)
+  say(`    ${i.name}  |  ${i.description}  |  per piece: ${i.perPiece || '-'}  |  for the order: ${i.forOrder || '-'}  |  picture: ${cleaned.setImages.some(x => x.itemId === i.id) ? 'new' : i.hasImage ? 'kept' : 'none'}${i.checks.length ? `  (${i.checks.length} tick(s) kept)` : ''}`)
 }
 if (apply) {
   if (cleaned.dropImages.length) await BomImage.deleteMany({ orderId: id, itemId: { $in: cleaned.dropImages } })
+  for (const im of cleaned.setImages) await BomImage.updateOne({ orderId: id, itemId: im.itemId }, { $set: { dataUrl: im.dataUrl } }, { upsert: true })
   await Order.updateOne({ _id: id }, { $set: { bom: { items: cleaned.items, updatedBy: admin._id, updatedAt: new Date() } } }, { runValidators: false })
   await AuditLog.create({ byUser: admin._id, action: 'BOM Updated', detail: `${id}: ${cleaned.items.length} items, by ${admin.name} (script, on Ankit's instruction)` })
   const now = await Order.findById(id, 'bom').lean()
-  say(`saved: ${now.bom.items.length} items on ${id}.`)
+  say(`saved: ${now.bom.items.length} items on ${id}, ${now.bom.items.filter(i => i.hasImage).length} with a picture (${await BomImage.countDocuments({ orderId: id })} pictures kept).`)
 } else say('dry run only. Re-run with --apply to write.')
 await disconnect()
