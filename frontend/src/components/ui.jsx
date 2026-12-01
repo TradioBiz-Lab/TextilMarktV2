@@ -776,12 +776,17 @@ export function DocViewer({ doc, onGetData, onClose, download = true }) {
   const [blob, setBlob] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // The file is fetched once per document. The caller's function is read through a ref: most callers pass a new one on
+  // every render, and the page behind re-renders by itself (the ribbon poll, a notification), which used to reload the
+  // file and throw the reader back to the first page.
+  const getData = useRef(onGetData)
+  getData.current = onGetData
   useEffect(() => {
     let dead = false; let made = null
     setBlob(null); setLoading(true); setError('')
     ;(async () => {
       try {
-        const d = await onGetData(doc.id)
+        const d = await getData.current(doc.id)
         const b = d?.dataUrl ? dataUrlToBlobUrl(d.dataUrl) : null
         if (dead) { b?.revoke(); return }
         if (!b) { setError('This file could not be opened.'); setLoading(false); return }
@@ -791,7 +796,7 @@ export function DocViewer({ doc, onGetData, onClose, download = true }) {
       }
     })()
     return () => { dead = true; made?.revoke() }
-  }, [doc.id, onGetData])
+  }, [doc.id])
   useEffect(() => {
     const h = e => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', h)
