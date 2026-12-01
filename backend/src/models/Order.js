@@ -304,6 +304,9 @@ const orderSchema = new mongoose.Schema({
         id: { type: String, required: true },
         section: { type: String, default: '' }, name: { type: String, required: true }, description: { type: String, default: '' },
         perPiece: { type: String, default: '' }, forOrder: { type: String, default: '' }, hasImage: { type: Boolean, default: false },
+        // The nominated vendor for the item and how to reach them (people, numbers, email). Contacts only, no terms or
+        // prices. Never sent to the customer.
+        vendor: { type: String, default: '' }, vendorContact: { type: String, default: '' },
         // Its picture, kept once and shared by every style that shows it (models/TrimPicture.js).
         pictureId: { type: mongoose.Schema.Types.ObjectId, ref: 'TrimPicture', default: null },
         checks: { type: [new mongoose.Schema({

@@ -5,7 +5,8 @@
 //   node --env-file=.env.sandbox scripts/setBom.mjs --id=STYLE --file=scripts/data/bom-x.json            dry run
 //   node --env-file=.env.sandbox scripts/setBom.mjs --id=STYLE --file=scripts/data/bom-x.json --apply    write it
 //
-// The file: { "styleNo": "4702", "items": [{ "section", "name", "description", "perPiece", "forOrder", "image" }] }.
+// The file: { "styleNo": "4702", "items": [{ "section", "name", "description", "perPiece", "forOrder", "vendor", "vendorContact", "image" }] }.
+// `vendor` and `vendorContact` (lines of people, numbers, email) are the nominated vendor shown behind the info button.
 // `image` is optional: the name of a JPEG, PNG or WebP in the `bom-images` folder beside the file, so one picture of a
 // trim (a main label, the hang tag, the polybag print) serves every style that uses it. Leaving it out keeps the picture
 // the item has; "image": null removes it.
@@ -46,13 +47,13 @@ const picture = name => {
 // A picture the line already shows is not sent again, so a re-run changes nothing.
 const cleaned = cleanBom({ items: want.items.map(i => ({ ...i, id: old.get(String(i.name || '').trim().toLowerCase()), image: picture(i.image) })) }, o.bom)
 if (cleaned.error) fail(cleaned.error)
-for (const i of want.items) for (const [k, max] of [['name', 120], ['description', 200], ['perPiece', 40], ['forOrder', 40], ['section', 60]])
+for (const i of want.items) for (const [k, max] of [['name', 120], ['description', 200], ['perPiece', 40], ['forOrder', 40], ['section', 60], ['vendor', 80], ['vendorContact', 400]])
   if (String(i[k] || '').trim().length > max) fail(`"${i.name}": ${k} is longer than ${max} characters and would be cut.`)
 say(`${id}  ${o.product} (${o.styleNumber})  ${o.totalQty} pcs: ${o.bom?.items?.length ? `${o.bom.items.length} items now` : 'no list now'} -> ${cleaned.items.length} items`)
 let sec = null
 for (const i of cleaned.items) {
   if (i.section !== sec) { sec = i.section; say(`  ${sec.toUpperCase()}`) }
-  say(`    ${i.name}  |  ${i.description}  |  per piece: ${i.perPiece || '-'}  |  for the order: ${i.forOrder || '-'}  |  picture: ${cleaned.setImages.some(x => x.itemId === i.id) ? 'new' : i.hasImage ? 'kept' : 'none'}${i.checks.length ? `  (${i.checks.length} tick(s) kept)` : ''}`)
+  say(`    ${i.name}  |  ${i.description}  |  per piece: ${i.perPiece || '-'}  |  for the order: ${i.forOrder || '-'}  |  vendor: ${i.vendor || '-'}  |  picture: ${cleaned.setImages.some(x => x.itemId === i.id) ? 'new' : i.hasImage ? 'kept' : 'none'}${i.checks.length ? `  (${i.checks.length} tick(s) kept)` : ''}`)
 }
 if (apply) {
   if (cleaned.dropImages.length) await BomImage.deleteMany({ orderId: id, itemId: { $in: cleaned.dropImages } })

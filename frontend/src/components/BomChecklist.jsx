@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Pencil, Plus, Trash2, Check, AlertTriangle, ListChecks, Image as ImageIcon, MapPin, Upload, ChevronDown, Camera } from '../icons.jsx'
+import { Pencil, Plus, Trash2, Check, AlertTriangle, ListChecks, Image as ImageIcon, MapPin, Upload, ChevronDown, Camera, Info } from '../icons.jsx'
 import { T, fmtDate } from '../constants.js'
 import { Modal, Btn, FlexRow, useToast } from './ui.jsx'
 import { useApp } from '../context.jsx'
 import { capsFor } from '../caps.js'
 import { t } from '../coordinatorText.js'
 import { shrinkImage } from '../capture.js'
-import { bomSections, checkAt, evidenceAt, bomProgress, editorRows, blankRow, editorPayload, SHOW_CONSUMPTION } from '../bom.js'
+import { bomSections, checkAt, evidenceAt, bomProgress, editorRows, blankRow, editorPayload, hasVendor, contactLines, SHOW_CONSUMPTION } from '../bom.js'
 
 // The pictures of a style's items, by item id. Read once per saved version of the list; a list with no picture asks nothing.
 function useBomImages(order) {
@@ -20,6 +20,34 @@ function useBomImages(order) {
     return () => { dead = true }
   }, [order.id, order.bom?.updatedAt, wanted, getBomImages])
   return images
+}
+
+// The nominated vendor of an item: a small info button, and under the item the vendor's name and how to reach them
+// (a number dials, an address opens a mail). Contacts only. `big` is the coordinator's larger touch size.
+function VendorButton({ item, open, onToggle, big = false, label = 'Nominated vendor' }) {
+  if (!hasVendor(item)) return null
+  const d = big ? 34 : 22
+  return (
+    <button type="button" onClick={e => { e.stopPropagation(); onToggle() }} aria-expanded={open} aria-label={`${label}: ${item.name}`} title={label}
+      style={{ width: d, height: d, borderRadius: d / 2, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, verticalAlign: 'middle',
+        border: `1px solid ${open ? T.info : T.border}`, background: open ? T.infoBg || '#eff6ff' : '#fff', color: T.info }}>
+      <Info size={big ? 20 : 14} />
+    </button>
+  )
+}
+function VendorCard({ item, big = false, label = 'Nominated vendor' }) {
+  const fs = big ? 15 : 12.5
+  return (
+    <div style={{ marginTop: 6, border: `1px solid ${T.border}`, borderLeft: `3px solid ${T.info}`, borderRadius: 8, background: '#f8fafc', padding: big ? '8px 12px' : '6px 10px', fontSize: fs, lineHeight: 1.5, color: T.text, overflowWrap: 'anywhere' }}>
+      <div style={{ fontSize: big ? 12 : 10.5, fontWeight: 600, color: T.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
+      {item.vendor && <div style={{ fontWeight: 600 }}>{item.vendor}</div>}
+      {contactLines(item.vendorContact).map((parts, li) => (
+        <div key={li}>{parts.map((p, pi) => (p.href
+          ? <a key={pi} href={p.href} style={{ color: T.info, fontWeight: 500, textDecoration: 'none', whiteSpace: 'nowrap' }}>{p.text}</a>
+          : <span key={pi}>{p.text}</span>))}</div>
+      ))}
+    </div>
+  )
 }
 
 function Zoom({ src, onClose }) {
@@ -55,6 +83,7 @@ export function BomChecklist({ order, factoryId, factoryName = '', lang, canTick
   const images = useBomImages(order)
   const [busy, setBusy] = useState('')
   const [zoom, setZoom] = useState(null)
+  const [vendorOpen, setVendorOpen] = useState(null)   // the item whose vendor card is showing
   const [open, setOpen] = useState(false)   // folded shut until he taps the heading: the count still shows
   const { done, total } = bomProgress(order.bom, factoryId)
   const all = total > 0 && done === total
@@ -104,8 +133,12 @@ export function BomChecklist({ order, factoryId, factoryName = '', lang, canTick
               <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, border: `1.5px solid ${ticked ? '#86efac' : T.border}`, background: ticked ? '#f0fdf4' : '#fff', borderRadius: 12, padding: 8 }}>
                 <Thumb src={images[item.id]} size={64} onOpen={() => setZoom(images[item.id])} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 16, fontWeight: 600, color: T.text, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{item.name}</div>
+                  <div style={{ fontSize: 16, fontWeight: 600, color: T.text, lineHeight: 1.25, overflowWrap: 'anywhere', display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ minWidth: 0 }}>{item.name}</span>
+                    <VendorButton item={item} big open={vendorOpen === item.id} onToggle={() => setVendorOpen(v => (v === item.id ? null : item.id))} label={t('bom_vendor', lang)} />
+                  </div>
                   {item.description && <div style={{ fontSize: 13, color: T.textMuted, marginTop: 1, overflowWrap: 'anywhere' }}>{item.description}</div>}
+                  {vendorOpen === item.id && <VendorCard item={item} big label={t('bom_vendor', lang)} />}
                   {/* His own photo of it at the factory, when he took one. Never required: the picture on the left is often enough. */}
                   {proof && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
@@ -178,6 +211,8 @@ function BomEditor({ order, images, onClose }) {
                 <input value={r.name} onChange={e => set(i, { name: e.target.value })} placeholder="Item, e.g. Front zip" maxLength={120} aria-label={`Item ${i + 1} name`} style={{ ...field, fontWeight: 500 }} />
                 <input value={r.section} onChange={e => set(i, { section: e.target.value })} placeholder="Section, e.g. Trims" maxLength={60} aria-label={`Item ${i + 1} section`} list="bom-sections" style={field} />
                 <input value={r.description} onChange={e => set(i, { description: e.target.value })} placeholder="What it is" maxLength={200} aria-label={`Item ${i + 1} description`} style={{ ...field, gridColumn: '1 / -1' }} />
+                <input value={r.vendor} onChange={e => set(i, { vendor: e.target.value })} placeholder="Nominated vendor, if any" maxLength={80} aria-label={`Item ${i + 1} nominated vendor`} style={{ ...field, gridColumn: '1 / -1' }} />
+                {(r.vendor || r.vendorContact) && <textarea value={r.vendorContact} onChange={e => set(i, { vendorContact: e.target.value })} placeholder={'Vendor contacts, one a line: a name with a number, an email. No prices or terms.'} maxLength={400} rows={3} aria-label={`Item ${i + 1} vendor contacts`} style={{ ...field, gridColumn: '1 / -1', resize: 'vertical' }} />}
                 {SHOW_CONSUMPTION && <input value={r.perPiece} onChange={e => set(i, { perPiece: e.target.value })} placeholder="Per piece, e.g. 1.65 m" maxLength={40} aria-label={`Item ${i + 1} per piece`} style={field} />}
                 {SHOW_CONSUMPTION && <input value={r.forOrder} onChange={e => set(i, { forOrder: e.target.value })} placeholder="For the order, e.g. 1,360 m" maxLength={40} aria-label={`Item ${i + 1} for the order`} style={field} />}
               </div>
@@ -211,6 +246,7 @@ export function BomSection({ order, inFolder = false }) {
   const images = useBomImages(order)
   const [editing, setEditing] = useState(false)
   const [zoom, setZoom] = useState(null)
+  const [vendorOpen, setVendorOpen] = useState(null)   // the item whose vendor card is showing
   const [open, setOpen] = useState(inFolder)   // on its own it is folded shut until asked for: the heading says how many items are ticked
   const bom = order.bom
   if (caps.isCoord || (!bom && !caps.editBom)) return null
@@ -235,7 +271,10 @@ export function BomSection({ order, inFolder = false }) {
                 <div key={item.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 10px', borderTop: `1px solid ${T.border}` }}>
                   <Thumb src={images[item.id]} size={40} onOpen={() => setZoom(images[item.id])} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: T.text }}>{item.name}{item.description && <span style={{ fontWeight: 400, color: T.textMuted }}> · {item.description}</span>}</div>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: T.text }}>{item.name}{item.description && <span style={{ fontWeight: 400, color: T.textMuted }}> · {item.description}</span>}
+                      {hasVendor(item) && <> <VendorButton item={item} open={vendorOpen === item.id} onToggle={() => setVendorOpen(v => (v === item.id ? null : item.id))} /></>}
+                    </div>
+                    {vendorOpen === item.id && <VendorCard item={item} />}
                     {SHOW_CONSUMPTION && <div style={{ fontSize: 11.5, color: T.textMuted, marginTop: 1 }}>{[item.perPiece && `${item.perPiece} per piece`, item.forOrder && `${item.forOrder} for the order`].filter(Boolean).join(' · ')}</div>}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end', flexShrink: 0 }}>

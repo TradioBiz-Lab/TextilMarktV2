@@ -362,6 +362,8 @@ bom: null | {
   items: [{
     id: String            short random id, kept across edits
     section, name, description, perPiece, forOrder: String   (no prices)
+    vendor, vendorContact: String   the nominated vendor and how to reach them (lines of people, numbers, email;
+                                    80 / 400 characters). Contacts only, no terms. Never sent to the customer.
     hasImage: Boolean     its picture is in `bomimages` (orderId + itemId)
     checks: [{ mfrId: ObjectId → users, by: ObjectId → users, byName: String, at: Date }]   one per factory
     evidence: [{ mfrId, docId: ObjectId → documents, by, byName, at }]   an optional photo, one per factory

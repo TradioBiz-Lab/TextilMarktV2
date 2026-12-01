@@ -329,6 +329,8 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
 - **A complete master order lists last** (Dashboard, Orders, Reports): every style delivered, or on hold for over 30 days
   (`masterOrderComplete` / `styleSettled` in `frontend/src/constants.js`, counted from the split's `onHoldSince`). The
   `replen` stage is shown as **Pre-Production**; ordering a replen is still called a replen.
+- **A BOM line can name its nominated vendor** (`vendor`, `vendorContact`): shown behind an info button to Tradio, the
+  factory and the coordinator, never sent to a customer (`bomOut`). Contacts only, by Ankit's choice: no prices or terms.
 - **A BOM picture is kept once and shared.** `Order.bom.items[].pictureId` points at a `TrimPicture` found by the hash of
   its bytes (`lib/trimPictures.js`), stored through the file store like the floor photos (Stratus on Live). Never write
   `bomimages` again: it only holds older pictures until their style is next read. Stratus works only inside a request on

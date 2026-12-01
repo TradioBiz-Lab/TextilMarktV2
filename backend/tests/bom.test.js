@@ -228,3 +228,32 @@ describe('pictures on a bill of materials are kept once and shared', () => {
     assert.deepEqual((await as(a).get('/api/orders/S-1/bom/images')).body, { [one[0].id]: PNG })
   })
 })
+
+describe('the nominated vendor of an item', () => {
+  test('saved with the item, kept when a save leaves it out, and never sent to the customer', async () => {
+    const admin = await makeAdmin({ name: 'Asha' }); const buyer = await makeBuyer(); const a = await makeMfr({ company: 'Factory A' })
+    assert.equal((await as(admin).post('/api/orders', orderPayload({ id: 'S-1', buyerId: buyer._id, mfrId: a._id, totalQty: 100, product: 'Jacket' }))).status, 201)
+    const coord = await makeCoordinator({ name: 'Ravi', assignedFactories: [a] })
+    const set = await as(admin).post('/api/orders/S-1/bom', { items: [
+      { section: 'Labels', name: 'Main label', vendor: '  S P International ', vendorContact: ' Prasad: +91 91870 78892 \n\n sp.internatservice@gmail.com ' },
+      { section: 'Labels', name: 'Wash care label' },
+    ] })
+    assert.equal(set.status, 200, JSON.stringify(set.body))
+    const [label, care] = set.body.bom.items
+    assert.deepEqual([label.vendor, label.vendorContact], ['S P International', 'Prasad: +91 91870 78892\nsp.internatservice@gmail.com'])
+    assert.deepEqual([care.vendor, care.vendorContact], ['', ''])
+    for (const who of [a, coord]) assert.equal((await as(who).get('/api/orders/S-1')).body.bom.items[0].vendor, 'S P International')
+    const forBuyer = (await as(buyer).get('/api/orders/S-1')).body.bom.items[0]
+    assert.deepEqual([forBuyer.name, forBuyer.vendor, forBuyer.vendorContact], ['Main label', '', ''])
+    // A screen that does not know the field sends the item without it: the vendor stays.
+    const again = await as(admin).post('/api/orders/S-1/bom', { items: [{ id: label.id, name: 'Main label FMFL05' }, { id: care.id, name: 'Wash care label', vendor: '' }] })
+    assert.deepEqual(again.body.bom.items.map(i => [i.name, i.vendor]), [['Main label FMFL05', 'S P International'], ['Wash care label', '']])
+    const cleared = await as(admin).post('/api/orders/S-1/bom', { items: [{ id: label.id, name: 'Main label FMFL05', vendor: '', vendorContact: '' }] })
+    assert.deepEqual([cleared.body.bom.items[0].vendor, cleared.body.bom.items[0].vendorContact], ['', ''])
+  })
+  test('too long is cut to its limit', () => {
+    const out = cleanBom({ items: [{ name: 'Zip', vendor: 'V'.repeat(200), vendorContact: 'c'.repeat(900) }] }, null).items[0]
+    assert.deepEqual([out.vendor.length, out.vendorContact.length], [80, 400])
+  })
+})
+
