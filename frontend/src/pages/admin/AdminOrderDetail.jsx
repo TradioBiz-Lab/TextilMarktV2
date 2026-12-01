@@ -32,6 +32,7 @@ import { QuickStageModal } from './QuickStageModal.jsx'
 import { ownerForSplit, ownerCopyLabel } from '../../ownerCopy.js'
 import { ProductLinkEditor } from '../../components/ProductLinkEditor.jsx'
 import { SizeBreakupSection } from '../../components/SizeBreakup.jsx'
+import { runsOf, runLabel } from '../../runs.js'
 import { BomSection } from '../../components/BomChecklist.jsx'
 import { MeasuredSection } from '../quality/MeasureSheet.jsx'
 
@@ -304,6 +305,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
   }
 
   const order = (orders || []).find(o => o.id === orderId)
+  const runs = runsOf(order, orders)   // the style's runs, newest first: the first order of it and each replen
 
   const currentStageData = useMemo(() => {
     if (!sgTarget || !order) return null
@@ -931,6 +933,18 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
               </h1>
               {/* The style's names side by side: the customer's ID, the brand, Tradio's ID (and what a replen reorders), one label and
                   value style for all of them. */}
+              {/* One style, several runs: the first order of it and each replen. Picking a run opens its plan, factory, size
+                  breakup and papers; the style above stays the same. */}
+              {runs.length > 1 && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 12px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: T.textLight, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Run</span>
+                  <select value={order.id} onChange={e => onOpenOrder?.(e.target.value)} aria-label="Run of this style"
+                    style={{ fontFamily: 'inherit', fontSize: 13.5, fontWeight: 600, color: T.text, background: '#fff', border: `1px solid ${T.borderHover}`, borderRadius: 8, padding: '7px 10px', maxWidth: '100%', cursor: 'pointer' }}>
+                    {runs.map(r => <option key={r.id} value={r.id}>{runLabel(r, masterOrders)}</option>)}
+                  </select>
+                  <span style={{ fontSize: 12, color: T.textMuted }}>{runs.length} runs of this style</span>
+                </label>
+              )}
               {(() => {
                 const lbl = { display: 'block', fontSize: 10, fontWeight: 700, color: T.textLight, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 2 }
                 const val = { fontSize: 14, fontWeight: 700, color: T.text, fontVariantNumeric: 'tabular-nums', letterSpacing: '0.01em', wordBreak: 'break-word' }
@@ -938,7 +952,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                   order.styleNumber && ['Customer Style ID', <span style={val}>{order.styleNumber}</span>],
                   order.brand && ['Brand', <span style={val}>{order.brand}</span>],
                   ['Tradio Style ID', <span style={val}>{order.id}</span>],
-                  order.replenOf && ['Replen of', onOpenOrder
+                  order.replenOf && runs.length < 2 && ['Replen of', onOpenOrder
                     ? <button onClick={() => onOpenOrder(order.replenOf)} style={{ ...val, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', color: T.primaryDeep }}>{order.replenOf} <ArrowUpRight size={11} style={{ verticalAlign: -1 }} /></button>
                     : <span style={val}>{order.replenOf}</span>],
                 ].filter(Boolean)
@@ -1004,7 +1018,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
               )}
 
               {/* Pieces of each colour in each size, as the customer's order gives it. */}
-              <SizeBreakupSection order={order} />
+              <SizeBreakupSection order={order} runs={runs} masterOrders={masterOrders} />
 
               {(order.fabricDetails || []).length > 0 && (
                 <div style={{ marginTop: 16 }}>

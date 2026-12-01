@@ -2,6 +2,7 @@
 // including just its last digits), ranked so the likely target comes first. Pure, so it is tested on its own; it searches
 // only what the signed-in user already has (the server sends each role its own orders and master orders).
 import { PHASE_LABEL, phaseOf, styleStatus } from './constants.js'
+import { stylesWithRuns } from './runs.js'
 
 const low = s => String(s ?? '').toLowerCase().trim()
 const compact = s => low(s).replace(/[^a-z0-9]/g, '')
@@ -45,12 +46,14 @@ const badgeOf = o => (phaseOf(o) === 'production' ? STATUS_BADGE[styleStatus(o)]
 /** The searchable items: styles and master orders, each with the fields it can be found by. */
 export function buildSearchIndex({ orders = [], masterOrders = [] } = {}) {
   const moById = Object.fromEntries((masterOrders || []).map(m => [m.id, m]))
-  const styles = (orders || []).map(o => {
+  // A style ordered several times is found once: its newest run opens, and any run's ID or master order finds it.
+  const styles = stylesWithRuns(orders).map(({ order: o, runs }) => {
     const mo = moById[o.masterOrderId]
+    const older = runs.slice(1)
     return {
       kind: 'style', id: o.id, order: o,
       title: o.product || o.id,
-      sub: [o.styleNumber, o.buyerCompany, mo?.orderName, o.totalQty ? `${Number(o.totalQty).toLocaleString('en-IN')} pcs` : ''].filter(Boolean).join(' · '),
+      sub: [o.styleNumber, o.buyerCompany, mo?.orderName, o.totalQty ? `${Number(o.totalQty).toLocaleString('en-IN')} pcs` : '', runs.length > 1 ? `${runs.length} runs` : ''].filter(Boolean).join(' · '),
       badge: badgeOf(o),
       fields: [
         { text: o.styleNumber, weight: 1.2, styleId: true },
@@ -61,6 +64,7 @@ export function buildSearchIndex({ orders = [], masterOrders = [] } = {}) {
         { text: o.masterOrderId, weight: 0.6 },
         { text: o.buyerCompany, weight: 0.5 },
         { text: o.category, weight: 0.4 },
+        ...older.flatMap(r => [{ text: r.id, weight: 1, styleId: true }, { text: moById[r.masterOrderId]?.orderName, weight: 0.5 }, { text: r.masterOrderId, weight: 0.5 }]),
       ],
     }
   })
