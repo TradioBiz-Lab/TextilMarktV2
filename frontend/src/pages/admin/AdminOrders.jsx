@@ -126,9 +126,12 @@ export function AdminOrders({ onOpen, onOpenMo, initialStatus, initialMo, initia
     if (!q && sfilt === 'All' && phase === 'production') {
       masterOrders.forEach(m => { if (!orders.some(o => o.masterOrderId === m.id)) result.push({ moId: m.id, mo: m, orders: [] }) })
     }
+    // A master order with everything delivered goes below the ones still being made.
+    const allDelivered = g => g.orders.length > 0 && g.orders.every(o => styleStatus(o) === 'Delivered')
     result.sort((a, b) => {
       if (a.moId === '__none__') return 1
       if (b.moId === '__none__') return -1
+      if (allDelivered(a) !== allDelivered(b)) return allDelivered(a) - allDelivered(b)
       return new Date(b.mo?.createdAt || 0) - new Date(a.mo?.createdAt || 0)
     })
     return result

@@ -304,7 +304,10 @@ export function ReportingPage({ onOpen, initialMo }) {
       g.rows.sort((a, b) => (rank[a.health] - rank[b.health])
         || ((a.daysToDelivery ?? 9e9) - (b.daysToDelivery ?? 9e9)))
     }
-    result.sort((a, b) => a.buyerCompany.localeCompare(b.buyerCompany)
+    // A master order with everything delivered goes below the ones still being made.
+    const allDelivered = g => g.rows.length > 0 && !g.unassigned?.length && g.rows.every(r => r.health === 'done')
+    result.sort((a, b) => (allDelivered(a) - allDelivered(b))
+      || a.buyerCompany.localeCompare(b.buyerCompany)
       || new Date(b.mo?.createdAt || 0) - new Date(a.mo?.createdAt || 0))
     return result
   }, [filtered, unassigned, masterOrders])

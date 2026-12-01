@@ -18,6 +18,9 @@ function buildOrdersByMasterOrder(orders, masterOrders) {
   })
   const orderedKeys = masterOrders.map(mo => mo.id).filter(id => groups[id])
   Object.keys(groups).forEach(k => { if (k !== '__unassigned__' && !orderedKeys.includes(k)) orderedKeys.push(k) })
+  // A master order with everything delivered goes below the ones still being made (the sort keeps the rest in order).
+  const allDelivered = k => groups[k].every(o => styleStatus(o) === 'Delivered')
+  orderedKeys.sort((a, b) => allDelivered(a) - allDelivered(b))
   if (groups.__unassigned__) orderedKeys.push('__unassigned__')
 
   return orderedKeys.map(key => {
