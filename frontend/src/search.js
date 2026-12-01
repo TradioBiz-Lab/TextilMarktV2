@@ -46,10 +46,10 @@ const badgeOf = o => (phaseOf(o) === 'production' ? STATUS_BADGE[styleStatus(o)]
 /** The searchable items: styles and master orders, each with the fields it can be found by. */
 export function buildSearchIndex({ orders = [], masterOrders = [] } = {}) {
   const moById = Object.fromEntries((masterOrders || []).map(m => [m.id, m]))
-  // A style ordered several times is found once: its newest run opens, and any run's ID or master order finds it.
+  // A style ordered several times is found once: its current run opens, and any run's ID or master order finds it.
   const styles = stylesWithRuns(orders).map(({ order: o, runs }) => {
     const mo = moById[o.masterOrderId]
-    const older = runs.slice(1)
+    const older = runs.filter(r => r.id !== o.id)
     return {
       kind: 'style', id: o.id, order: o,
       title: o.product || o.id,

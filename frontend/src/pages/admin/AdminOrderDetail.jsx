@@ -1018,7 +1018,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
               )}
 
               {/* Pieces of each colour in each size, as the customer's order gives it. */}
-              <SizeBreakupSection order={order} runs={runs} masterOrders={masterOrders} />
+              <SizeBreakupSection order={order} />
 
               {(order.fabricDetails || []).length > 0 && (
                 <div style={{ marginTop: 16 }}>

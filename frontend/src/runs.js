@@ -2,7 +2,6 @@
 // (a replen remembers the style it reorders, `replenOf`). What is fixed belongs to the style; a run has its own quantity,
 // colours, size ratio, factory, plan and papers. Pure helpers for the screens: no React, no network.
 import { phaseOf, styleStatus, PHASE_LABEL, fmtDate } from './constants.js'
-import { breakupTotals } from './sizeBreakup.js'
 
 /** The id of the style a run belongs to: the first order in its chain of replens (itself when it reorders nothing). */
 export function styleIdOf(order, byId) {
@@ -33,30 +32,22 @@ export function runLabel(o, masterOrders = []) {
 }
 
 /**
- * The size ratio of each run that has a size breakup, newest first, over one list of sizes (the newest run's order,
- * then any size only an older run had): [{ id, label, bySize, pct, total }], with `sizes` on the result.
+ * The run people mean by "the style" today: the newest one being made (in production and not yet delivered). With none
+ * being made, the newest run of all. `runs` is newest first.
  */
-export function sizeRatios(runs, masterOrders = []) {
-  const with_ = (runs || []).filter(r => r.sizeBreakup?.sizes?.length)
-  const sizes = []
-  for (const r of with_) for (const s of r.sizeBreakup.sizes) if (!sizes.some(x => x.toLowerCase() === String(s).toLowerCase())) sizes.push(String(s))
-  const rows = with_.map(r => {
-    const t = breakupTotals(r.sizeBreakup)
-    const at = s => { const i = r.sizeBreakup.sizes.findIndex(x => String(x).toLowerCase() === s.toLowerCase()); return i === -1 ? 0 : t.bySize[i] }
-    const bySize = sizes.map(at)
-    return { id: r.id, label: runLabel(r, masterOrders).split(' · ')[0], bySize, total: t.total, pct: bySize.map(n => (t.total ? Math.round((n / t.total) * 100) : 0)) }
-  })
-  return Object.assign(rows, { sizes })
+export function currentRun(runs) {
+  const list = runs || []
+  return list.find(r => phaseOf(r) === 'production' && !['Delivered', 'Not assigned'].includes(styleStatus(r))) || list[0] || null
 }
 
 /**
- * One entry per style for a list or the search: its newest run, with how many runs there are and every run's ids so any
- * of them finds it. [{ order, runs: [...] }]
+ * One entry per style for a list or the search: its current run (see currentRun), with all its runs, newest first, so
+ * any of them finds it. [{ order, runs: [...] }]
  */
 export function stylesWithRuns(orders) {
   const list = orders || []
   const byId = Object.fromEntries(list.map(o => [o.id, o]))
   const groups = new Map()
   for (const o of list) { const k = styleIdOf(o, byId); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o) }
-  return [...groups.values()].map(g => { const runs = g.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)); return { order: runs[0], runs } })
+  return [...groups.values()].map(g => { const runs = g.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)); return { order: currentRun(runs), runs } })
 }

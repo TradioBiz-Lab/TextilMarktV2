@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { styleIdOf, runsOf, runLabel, sizeRatios, stylesWithRuns } from '../runs.js'
+import { styleIdOf, runsOf, runLabel, currentRun, stylesWithRuns } from '../runs.js'
 import { buildSearchIndex, searchItems } from '../search.js'
 
 const split = status => [{ status, stages: [] }]
@@ -28,19 +28,21 @@ describe('a style and its replens are one style with several runs', () => {
     expect(runLabel(first, mos)).toBe("H1 & H2 '26 · 604 pcs · Delivered")
     expect(runLabel(third, mos)).toBe('SS26 Replen Order · Pre-Production')
   })
-  test('size ratios line up across runs even when a run has a size the other did not', () => {
-    const r = sizeRatios(runsOf(again, all), mos)
-    expect(r.sizes).toEqual(['S', 'M', 'L', 'XL'])
-    expect(r.map(x => [x.id, x.bySize, x.total])).toEqual([['CB-DRESS-008', [35, 70, 50, 25], 180], ['CB-DRESS-001', [34, 40, 26, 0], 100]])
-    expect(r[0].pct).toEqual([19, 39, 28, 14])
+  test('the current run is the newest one being made; with none, the newest of all', () => {
+    // The December run is still in Pre-Production, so the November one in production is the current run.
+    expect(currentRun(runsOf(first, all)).id).toBe('CB-DRESS-008')
+    expect(currentRun([third, first]).id).toBe('CB-DRESS-011')
+    expect(currentRun([first]).id).toBe('CB-DRESS-001')
+    expect(currentRun([])).toBe(null)
   })
-  test('lists and the search show a style once, as its newest run', () => {
-    expect(stylesWithRuns(all).map(g => [g.order.id, g.runs.length])).toEqual([['CB-DRESS-011', 3], ['CB-SHIRT-006', 1]])
+  test('lists and the search show a style once, as its current run', () => {
+    expect(stylesWithRuns(all).map(g => [g.order.id, g.runs.length])).toEqual([['CB-DRESS-008', 3], ['CB-SHIRT-006', 1]])
     const idx = buildSearchIndex({ orders: all, masterOrders: mos })
     const hits = searchItems(idx, '4702').filter(i => i.kind === 'style')
-    expect(hits.map(h => h.id)).toEqual(['CB-DRESS-011'])
+    expect(hits.map(h => h.id)).toEqual(['CB-DRESS-008'])
     expect(hits[0].sub).toContain('3 runs')
     // An older run's own ID still finds the style.
-    expect(searchItems(idx, 'CB-DRESS-001').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-011'])
+    expect(searchItems(idx, 'CB-DRESS-001').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-008'])
+    expect(searchItems(idx, 'CB-DRESS-011').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-008'])
   })
 })

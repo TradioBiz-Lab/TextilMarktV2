@@ -5,7 +5,6 @@ import { Modal, Btn, Input, FlexRow, useToast } from './ui.jsx'
 import { useApp } from '../context.jsx'
 import { capsFor } from '../caps.js'
 import { breakupTotals, editorGrid, editorPayload, fitRows, parseSizes, totalNote } from '../sizeBreakup.js'
-import { sizeRatios } from '../runs.js'
 
 const cellBase = { padding: '7px 10px', fontSize: 13, textAlign: 'right', borderTop: `1px solid ${T.border}`, whiteSpace: 'nowrap' }
 const headBase = { padding: '7px 10px', fontSize: 11, fontWeight: 800, color: T.textMuted, textAlign: 'right', whiteSpace: 'nowrap', background: '#f8fafc' }
@@ -141,32 +140,7 @@ function SizeBreakupEditor({ order, onClose }) {
  * The size breakup on a style's page: the grid, a line when its total and the style's quantity differ, and Edit for
  * those who may change it (Tradio, and a customer on its own style; the server decides). Everyone else reads it.
  */
-// The size ratio of every run of the style, newest first: pieces, and under them the share of each size, since the
-// quantities differ from one order to the next and the share is what shows a ratio that has moved.
-function RunRatios({ ratios, currentId }) {
-  const th = { ...headBase, textAlign: 'right' }; const td = { ...cellBase, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
-  return (
-    <div style={{ marginTop: 12 }}>
-      <div style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 9, fontWeight: 700, color: T.textLight, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 6 }}>Size ratio across runs</div>
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ borderCollapse: 'collapse', fontSize: 13, minWidth: 320 }}>
-          <thead><tr><th style={{ ...headBase, textAlign: 'left' }}>Run</th>{ratios.sizes.map(s => <th key={s} style={th}>{s}</th>)}<th style={th}>Total</th></tr></thead>
-          <tbody>
-            {ratios.map(r => (
-              <tr key={r.id} style={{ background: r.id === currentId ? '#f8fafc' : '#fff' }}>
-                <td style={{ ...cellBase, textAlign: 'left', fontWeight: r.id === currentId ? 600 : 400 }}>{r.label}{r.id === currentId && <span style={{ color: T.textMuted, fontWeight: 400 }}> · this run</span>}</td>
-                {r.bySize.map((n, i) => <td key={i} style={td}>{n ? n.toLocaleString('en-IN') : '-'}<div style={{ fontSize: 11, color: T.textMuted }}>{n ? `${r.pct[i]}%` : ''}</div></td>)}
-                <td style={{ ...td, fontWeight: 600 }}>{r.total.toLocaleString('en-IN')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
-
-export function SizeBreakupSection({ order, runs = [], masterOrders = [] }) {
+export function SizeBreakupSection({ order }) {
   const { currentUser } = useApp()
   const [editing, setEditing] = useState(false)
   const b = order.sizeBreakup
@@ -181,7 +155,6 @@ export function SizeBreakupSection({ order, runs = [], masterOrders = [] }) {
       </FlexRow>
       {b ? <SizeBreakupTable breakup={b} /> : <div style={{ fontSize: 12, color: T.textMuted }}>Not added yet. Add the pieces of each colour in each size from the purchase order.</div>}
       {note && <div style={{ fontSize: 12, color: T.warning, marginTop: 6 }}>{note}</div>}
-      {(() => { const ratios = sizeRatios(runs, masterOrders); return ratios.length > 1 ? <RunRatios ratios={ratios} currentId={order.id} /> : null })()}
       {editing && <SizeBreakupEditor order={order} onClose={() => setEditing(false)} />}
     </div>
   )
