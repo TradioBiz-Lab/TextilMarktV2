@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { styleIdOf, runsOf, runLabel, currentRun, stylesWithRuns, carriedDocs, styleBomRun } from '../runs.js'
+import { styleIdOf, runsOf, runLabel, currentRun, stylesWithRuns, carriedDocs, styleBomRun, unknownColours } from '../runs.js'
 import { buildSearchIndex, searchItems } from '../search.js'
 
 const split = status => [{ status, stages: [] }]
@@ -67,5 +67,13 @@ describe('a style and its replens are one style with several runs', () => {
     expect(styleBomRun(again, runs).id).toBe('CB-DRESS-001')
     expect(styleBomRun(withBom, runs)).toBe(null)
     expect(styleBomRun(again, [third, again, first])).toBe(null)
+  })
+  test('a colour name the style did not have is asked about once, with what it may have been called', () => {
+    const h2 = { id: 'A', colourways: [{ name: 'Olivine' }, { name: 'Hawaiian Sunset' }, { name: 'Peacoat' }] }
+    const nov = { id: 'B', replenOf: 'A', colourways: [{ name: 'Olive Pop' }, { name: 'peacoat' }, { name: 'Rust', origin: 'new' }] }
+    expect(unknownColours(nov, [nov, h2])).toEqual([{ name: 'Olive Pop', mayBe: ['Olivine', 'Hawaiian Sunset'] }])
+    // Answered: nothing left to ask. A style ordered once is never asked.
+    expect(unknownColours({ ...nov, colourways: [{ name: 'Olive Pop', origin: 'carried' }] }, [nov, h2])).toEqual([])
+    expect(unknownColours(h2, [h2])).toEqual([])
   })
 })

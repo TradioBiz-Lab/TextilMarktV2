@@ -70,3 +70,19 @@ export function carriedDocs(order, runs, docs) {
 
 /** The run whose bill of materials a run with none shows: the newest other run that has one, or null. */
 export const styleBomRun = (order, runs) => (order?.bom ? null : (runs || []).find(r => r.id !== order?.id && r.bom?.items?.length) || null)
+
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
+/**
+ * The colours of a run that the style did not have under that name, and nobody has yet said what they are: for each,
+ * the names the style's other runs use that this run does not (what it may have been called before).
+ * [{ name, mayBe: ['Olivine', ...] }]. Empty for a style ordered once.
+ */
+export function unknownColours(order, runs) {
+  const others = (runs || []).filter(r => r.id !== order?.id)
+  if (!others.length) return []
+  const known = []
+  for (const r of others) for (const c of r.colourways || []) if (!known.some(n => sameName(n, c.name))) known.push(c.name)
+  const mine = (order?.colourways || []).map(c => c.name)
+  const mayBe = known.filter(n => !mine.some(m => sameName(m, n)))
+  return (order?.colourways || []).filter(c => !c.origin && !known.some(n => sameName(n, c.name))).map(c => ({ name: c.name, mayBe }))
+}

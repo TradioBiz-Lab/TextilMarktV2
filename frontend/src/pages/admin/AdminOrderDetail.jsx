@@ -32,7 +32,8 @@ import { QuickStageModal } from './QuickStageModal.jsx'
 import { ownerForSplit, ownerCopyLabel } from '../../ownerCopy.js'
 import { ProductLinkEditor } from '../../components/ProductLinkEditor.jsx'
 import { SizeBreakupSection } from '../../components/SizeBreakup.jsx'
-import { runsOf, runLabel, carriedDocs, styleBomRun } from '../../runs.js'
+import { runsOf, runLabel, carriedDocs, styleBomRun, unknownColours } from '../../runs.js'
+import { ColourQuestions } from '../../components/ColourQuestions.jsx'
 import { BomSection } from '../../components/BomChecklist.jsx'
 import { MeasuredSection } from '../quality/MeasureSheet.jsx'
 
@@ -949,6 +950,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                   <span style={{ fontSize: 12, color: T.textMuted }}>{runs.length} runs of this style</span>
                 </label>
               )}
+              {caps.isAdmin && <ColourQuestions order={order} questions={unknownColours(order, runs)} onDone={refreshOrders} />}
               {(() => {
                 const lbl = { display: 'block', fontSize: 10, fontWeight: 700, color: T.textLight, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 2 }
                 const val = { fontSize: 14, fontWeight: 700, color: T.text, fontVariantNumeric: 'tabular-nums', letterSpacing: '0.01em', wordBreak: 'break-word' }

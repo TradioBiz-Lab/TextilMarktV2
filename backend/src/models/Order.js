@@ -242,6 +242,9 @@ const colourwaySchema = new mongoose.Schema({
   // a Pantone TPX/TCX code (`code`) isn't renderable without a lookup
   // table, so this is a separate, admin-picked approximate hex colour.
   hex:  { type: String, default: '' },
+  // On a replen: whether a colour the style did not have by this name is the same colour renamed ('carried') or really
+  // new ('new', which needs its own lab dip). '' until someone has said, and for a colour the style already had.
+  origin: { type: String, enum: ['', 'carried', 'new'], default: '' },
 }, { _id: false })
 
 // One product photo of the style: an uploaded image (data URL) or an http(s) link, optionally tied to the colourway

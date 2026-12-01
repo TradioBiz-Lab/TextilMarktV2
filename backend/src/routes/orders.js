@@ -222,7 +222,7 @@ const enrichOrder = (o, viewerMfrId = null, { forBuyer = false } = {}) => {
   season: o.season, totalQty: o.totalQty, delivery: o.delivery, createdAt: o.createdAt,
   baselineDelivery: o.baselineDelivery || null,
   deliveryVarianceDays: deliveryVarianceDays(o),
-  colourways: (o.colourways || []).map(c => ({ name: c.name, code: c.code || '', hex: c.hex || '' })),
+  colourways: (o.colourways || []).map(c => ({ name: c.name, code: c.code || '', hex: c.hex || '', origin: c.origin || '' })),
   // Pieces per colour and size. Production information: every viewer of the style is sent it.
   sizeBreakup: sizeBreakupOut(o.sizeBreakup),
   // The bill of materials checklist: the items go to every viewer, a factory's ticks only to those who see that factory.
@@ -3366,6 +3366,69 @@ router.post('/:id/bom', requireAuth, requireAdmin, updateLimiter, async (req, re
     res.json(enrichFor(order, req))
   } catch (err) { console.error('[orders]', err); res.status(500).json({ error: 'Server error' }) }
 })
+
+// POST /api/orders/:id/colours/resolve { colour, sameAs } | { colour, isNew: true } - a replen came with a colour name the
+// style did not have. Tradio says once which it is. The same colour under a new name: the style takes the newest name,
+// so `sameAs` is renamed to `colour` on every other run of the style (its colours, size breakup, photos and step items),
+// and what was approved for it stays with it. A new colour: the run's plans gain its two lab dip steps at the top.
+router.post('/:id/colours/resolve', requireAuth, requireAdmin, updateLimiter, async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id).lean()
+    if (!order) return res.status(404).json({ error: 'Order not found' })
+    const { colour, sameAs, isNew } = req.body || {}
+    const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase()
+    const at = (order.colourways || []).findIndex(c => same(c.name, colour))
+    if (typeof colour !== 'string' || at === -1) return res.status(400).json({ error: 'That colour is not on this run' })
+    const name = order.colourways[at].name
+    const others = (await styleRunIds(order)).filter(id => id !== String(order._id))
+    if (isNew === true) {
+      for (const a of order.assignments || []) {
+        if ((a.stages || []).some(s => same(s.name, `Lab Dip Approval - ${name}`))) continue
+        const today = getToday()
+        const step = (label, days, responsibleId) => ({
+          name: `${label} - ${name}`, unitsDone: 0, totalUnits: 1, startDate: today, eta: null, baselineEta: addDaysISO(today, days), stageDate: null, note: '',
+          description: `${name} is a new colour on this style, so it needs its own lab dip.`, responsibleId, kind: 'milestone', status: 'not_started',
+          blocked: false, blockedReason: '', isDelivery: false, updates: [], materials: [], items: [], actualEnd: null,
+        })
+        const fresh = [step('Lab Dip Shared', 4, a.mfrId), step('Lab Dip Approval', 8, order.buyerId)]
+        const done = await Order.updateOne({ _id: order._id, assignments: { $elemMatch: { mfrId: a.mfrId, stages: { $size: (a.stages || []).length } } } },
+          { $push: { 'assignments.$[asgn].stages': { $each: fresh, $position: 0 } }, $set: { 'assignments.$[asgn].updatedAt': new Date() } }, { arrayFilters: [{ 'asgn.mfrId': a.mfrId }] })
+        if (done.modifiedCount === 0) return res.status(409).json(STAGES_CHANGED)
+        await repointStageDocs('document shift after lab dip steps', order._id, a.mfrId, { $gte: 0 }, i => i + 2)
+      }
+      await Order.updateOne({ _id: order._id }, { $set: { [`colourways.${at}.origin`]: 'new' } })
+      await AuditLog.create({ byUser: req.user.id, action: 'Colour Resolved', detail: `${order._id}: ${name} is a new colour on the style; lab dip steps added, by ${req.user.name}` })
+    } else {
+      if (typeof sameAs !== 'string' || !sameAs.trim() || same(sameAs, name)) return res.status(400).json({ error: 'Choose the colour it was called before' })
+      const runs = await Order.find({ _id: { $in: others } }, 'colourways sizeBreakup photos assignments.stages.items').lean()
+      if (!runs.some(r => (r.colourways || []).some(c => same(c.name, sameAs)))) return res.status(400).json({ error: `No other run of this style has a colour called ${sameAs}` })
+      for (const r of runs) {
+        const set = {}
+        ;(r.colourways || []).forEach((c, i) => { if (same(c.name, sameAs)) set[`colourways.${i}.name`] = name })
+        ;(r.sizeBreakup?.rows || []).forEach((row, i) => { if (same(row.colour, sameAs)) set[`sizeBreakup.rows.${i}.colour`] = name })
+        ;(r.photos || []).forEach((ph, i) => { if (same(ph.colourway, sameAs)) set[`photos.${i}.colourway`] = name })
+        ;(r.assignments || []).forEach((a, ai) => (a.stages || []).forEach((st, si) => (st.items || []).forEach((it, ii) => { if (same(it.colourway, sameAs)) set[`assignments.${ai}.stages.${si}.items.${ii}.colourway`] = name })))
+        if (Object.keys(set).length) await Order.updateOne({ _id: r._id }, { $set: set }, { runValidators: false })
+      }
+      await Order.updateOne({ _id: order._id }, { $set: { [`colourways.${at}.origin`]: 'carried' } })
+      await AuditLog.create({ byUser: req.user.id, action: 'Colour Resolved', detail: `${order._id}: ${sameAs} is now called ${name} on every run of the style (${others.join(', ') || 'no other run'}), by ${req.user.name}` })
+    }
+    res.json(enrichFor(await POPULATED(Order.findById(order._id)).lean(), req))
+  } catch (err) { console.error('[orders]', err); res.status(500).json({ error: 'Server error' }) }
+})
+
+// Every run of the style an order belongs to (the first order of it and each replen, at any depth), as ids.
+async function styleRunIds(order) {
+  let root = order; const seen = new Set()
+  while (root?.replenOf && !seen.has(String(root._id))) { seen.add(String(root._id)); const up = await Order.findById(root.replenOf, 'replenOf buyerId').lean(); if (!up) break; root = up }
+  const ids = [String(root._id)]; let frontier = ids
+  for (let depth = 0; depth < 30 && frontier.length; depth++) {
+    const next = (await Order.find({ replenOf: { $in: frontier } }, '_id').lean()).map(o => String(o._id)).filter(id => !ids.includes(id))
+    ids.push(...next); frontier = next
+  }
+  return ids
+}
+const addDaysISO = (iso, n) => new Date(new Date(`${iso}T00:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10)
 
 // GET /api/orders/:id/bom/images - the pictures of the items, by item id. Anyone who may read the style.
 router.get('/:id/bom/images', requireAuth, async (req, res) => {
