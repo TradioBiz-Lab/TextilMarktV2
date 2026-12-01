@@ -1,0 +1,48 @@
+// Write a style's bill of materials (the checklist on the style page) from a JSON file, the way Save does on the page
+// (POST /api/orders/:id/bom): same checks (lib/bom.js), no prices, and an item whose name is already on the list keeps
+// its id, so its ticks, photos and picture stay.
+//
+//   node --env-file=.env.sandbox scripts/setBom.mjs --id=STYLE --file=scripts/data/bom-x.json            dry run
+//   node --env-file=.env.sandbox scripts/setBom.mjs --id=STYLE --file=scripts/data/bom-x.json --apply    write it
+//
+// The file: { "styleNo": "4702", "items": [{ "section", "name", "description", "perPiece", "forOrder" }] }.
+// `styleNo` must be part of the style's own number, so a list is never put on the wrong style.
+// Production needs CONFIRM_DB=<its exact name> as well (see partners-shared.mjs), and nobody should do that without asking.
+import fs from 'node:fs'
+import mongoose from 'mongoose'
+import { Order } from '../src/models/Order.js'
+import { BomImage } from '../src/models/BomImage.js'
+import { AuditLog } from '../src/models/AuditLog.js'
+import { cleanBom } from '../src/lib/bom.js'
+import { connectGuarded, disconnect, apply, flag, fail } from './partners-shared.mjs'
+
+const id = flag('id'), file = flag('file'), by = flag('by') || 'Ankit Bera'
+if (!id || !file) fail('Give --id=STYLE and --file=list.json.')
+const want = JSON.parse(fs.readFileSync(file, 'utf8'))
+const say = (...a) => console.log('[bom]', ...a)
+
+await connectGuarded()
+const o = await Order.findById(id, 'product styleNumber totalQty bom').lean()
+if (!o) fail(`${id} not found.`)
+if (!want.styleNo || !String(o.styleNumber || '').includes(want.styleNo)) fail(`${id} is style "${o.styleNumber}", the file is for "${want.styleNo}".`)
+const admin = await mongoose.connection.collection('users').findOne({ role: 'admin', name: by }, { projection: { name: 1 } })
+if (!admin) fail(`No admin called "${by}" (give --by=).`)
+const old = new Map((o.bom?.items || []).map(i => [i.name.toLowerCase(), i.id]))
+const cleaned = cleanBom({ items: want.items.map(i => ({ ...i, id: old.get(String(i.name || '').trim().toLowerCase()) })) }, o.bom)
+if (cleaned.error) fail(cleaned.error)
+for (const i of want.items) for (const [k, max] of [['name', 120], ['description', 200], ['perPiece', 40], ['forOrder', 40], ['section', 60]])
+  if (String(i[k] || '').trim().length > max) fail(`"${i.name}": ${k} is longer than ${max} characters and would be cut.`)
+say(`${id}  ${o.product} (${o.styleNumber})  ${o.totalQty} pcs: ${o.bom?.items?.length ? `${o.bom.items.length} items now` : 'no list now'} -> ${cleaned.items.length} items`)
+let sec = null
+for (const i of cleaned.items) {
+  if (i.section !== sec) { sec = i.section; say(`  ${sec.toUpperCase()}`) }
+  say(`    ${i.name}  |  ${i.description}  |  per piece: ${i.perPiece || '-'}  |  for the order: ${i.forOrder || '-'}${i.checks.length ? `  (${i.checks.length} tick(s) kept)` : ''}`)
+}
+if (apply) {
+  if (cleaned.dropImages.length) await BomImage.deleteMany({ orderId: id, itemId: { $in: cleaned.dropImages } })
+  await Order.updateOne({ _id: id }, { $set: { bom: { items: cleaned.items, updatedBy: admin._id, updatedAt: new Date() } } }, { runValidators: false })
+  await AuditLog.create({ byUser: admin._id, action: 'BOM Updated', detail: `${id}: ${cleaned.items.length} items, by ${admin.name} (script, on Ankit's instruction)` })
+  const now = await Order.findById(id, 'bom').lean()
+  say(`saved: ${now.bom.items.length} items on ${id}.`)
+} else say('dry run only. Re-run with --apply to write.')
+await disconnect()
