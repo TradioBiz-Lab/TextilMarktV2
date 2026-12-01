@@ -22,7 +22,7 @@ import { nextStyleId } from '../lib/ids.js'
 import { splitStatus } from '../lib/splitStatus.js'
 import { seasonError } from '../lib/seasons.js'
 import { planSteps, stagesFromSibling, stagesFromTemplate } from '../lib/planCopy.js'
-import { PlanTemplate } from '../models/PlanTemplate.js'
+import { planTemplateFor } from '../models/PlanTemplate.js'
 import { StyleRequest } from '../models/StyleRequest.js'
 import { materialDetails, newMaterialDetails } from '../lib/materialFields.js'
 import { normalizeLink, isHttpUrl, cleanLink } from '../lib/links.js'
@@ -1429,7 +1429,7 @@ router.post('/:orderId/assignments/:mfrId/stages/start-plan', requireAuth, requi
     // { from: 'template', startDate, replace: true } swaps a plan that has steps for the template: the steps it had
     // are kept as they stood (shown under "Before production" / earlier plan), with what was filed on them.
     if (planSteps(stages).length && replace === true && from === 'template') {
-      const tpl = await PlanTemplate.findOne({ buyerId: order.buyerId }).lean()
+      const tpl = await planTemplateFor(order)
       if (!tpl || !tpl.steps.length) return res.status(404).json({ error: 'This customer has no saved plan template yet' })
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(startDate || ''))) return res.status(400).json({ error: 'Give the date the plan starts (YYYY-MM-DD)' })
       const blocked = await waitingFloorUpdates(orderId)
@@ -1459,7 +1459,7 @@ router.post('/:orderId/assignments/:mfrId/stages/start-plan', requireAuth, requi
       fresh = await stagesFromSibling(src, srcAsgn, { order, asgn })
       source = `the plan of ${src.product} (${src._id})`
     } else {
-      const tpl = await PlanTemplate.findOne({ buyerId: order.buyerId }).lean()
+      const tpl = await planTemplateFor(order)
       if (!tpl || !tpl.steps.length) return res.status(404).json({ error: 'This customer has no saved plan template yet' })
       try { fresh = await stagesFromTemplate(tpl.steps, { order, asgn, startISO: startDate }) }
       catch (e) { if (e.status === 400) return res.status(400).json({ error: e.message }); throw e }
@@ -3063,7 +3063,7 @@ router.post('/:id', requireAuth, requireAdmin, updateLimiter, async (req, res) =
       // Its manufacturers' plans gain a Delivery step on that date, or an undated one when there is no date yet.
       promoteDeliveryISO = when ? new Date(when).toISOString().slice(0, 10) : 'NA'
       if ((existing.assignments || []).length) {
-        const tpl = await PlanTemplate.findOne({ buyerId: existing.buyerId }).lean()
+        const tpl = await planTemplateFor(existing)
         if (tpl?.steps?.length) {
           const given = req.body.productionStart
           if (given !== undefined && given !== null && given !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(given)))

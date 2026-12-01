@@ -81,14 +81,14 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
     setTplUseInfo(null)
     const d = new Date()
     setTplUseStart(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
-    planTemplatesApi.get(promoteBuyerId).then(t => { if (live) setTplUseInfo(t) }).catch(() => { if (live) setTplUseInfo({ exists: false }) })
+    planTemplatesApi.get(promoteBuyerId, orderId).then(t => { if (live) setTplUseInfo(t) }).catch(() => { if (live) setTplUseInfo({ exists: false }) })
     return () => { live = false }
   }, [tplUse, promoteBuyerId])
   useEffect(() => {
     if (!promoteOpen || !promoteBuyerId) return
     let live = true
     setStdPlan(null)
-    planTemplatesApi.get(promoteBuyerId).then(t => { if (live) setStdPlan(t) }).catch(() => { if (live) setStdPlan({ exists: false }) })
+    planTemplatesApi.get(promoteBuyerId, orderId).then(t => { if (live) setStdPlan(t) }).catch(() => { if (live) setStdPlan({ exists: false }) })
     return () => { live = false }
   }, [promoteOpen, promoteBuyerId])
   const [showDelete, setShowDelete] = useState(false)
@@ -1243,9 +1243,9 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
   // The Move to production button sits in the summary header, which both the unassigned and the assigned pages render.
   // Save one split's plan as the customer's template (it replaces any saved before).
   const tplModal = tplSave && (
-    <Modal title={`Save as ${order.buyerCompany || 'the customer'}'s template`} subtitle={`${tplSave.steps} steps from ${order.product}`} onClose={() => { if (!tplBusy) setTplSave(null) }} size="sm">
+    <Modal title={`Save as ${order.buyerCompany || 'the customer'}'s ${order.replenOf ? 'replen plan' : 'template'}`} subtitle={`${tplSave.steps} steps from ${order.product}`} onClose={() => { if (!tplBusy) setTplSave(null) }} size="sm">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontSize: 13, color: T.textMuted }}>New plans for this customer can then start from it. Dates are kept relative to the plan's first day, and owners by role (the customer, the factory, a Tradio admin). It replaces any template saved before.</div>
+        <div style={{ fontSize: 13, color: T.textMuted }}>New plans for this customer can then start from it. Dates are kept relative to the plan's first day, and owners by role (the customer, the factory, a Tradio admin). {order.replenOf ? 'This style is a replen, so it is saved as the replen plan: other replens for this customer start from it, and the production plan is left as it is. ' : ''}It replaces any template saved before.</div>
         <FlexRow justify="flex-end" gap={8}>
           <Btn variant="secondary" disabled={tplBusy} onClick={() => setTplSave(null)}>Cancel</Btn>
           <Btn disabled={tplBusy} onClick={async () => {
@@ -1267,8 +1267,8 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
           : <>
             <div style={{ fontSize: 13, color: T.textMuted }}>
               {tplUse.steps > 0
-                ? `This plan's ${tplUse.steps} ${tplUse.steps === 1 ? 'step is' : 'steps are'} replaced with the template's ${tplUseInfo.stepCount} steps, all not started. The steps it has now are kept on the style under "Earlier plan", with their notes and documents.`
-                : `The plan is filled with the template's ${tplUseInfo.stepCount} steps, all not started.`}
+                ? `This plan's ${tplUse.steps} ${tplUse.steps === 1 ? 'step is' : 'steps are'} replaced with ${tplUseInfo.kind === 'replen' ? "the customer's replen plan's" : tplUseInfo.wanted === 'replen' ? "the production plan's (no replen plan is saved yet)" : "the template's"} ${tplUseInfo.stepCount} steps, all not started. The steps it has now are kept on the style under "Earlier plan", with their notes and documents.`
+                : `The plan is filled with ${tplUseInfo.kind === 'replen' ? "the customer's replen plan's" : tplUseInfo.wanted === 'replen' ? "the production plan's (no replen plan is saved yet)" : "the template's"} ${tplUseInfo.stepCount} steps, all not started.`}
             </div>
             <Input label="Plan start date" type="date" value={tplUseStart} onChange={e => setTplUseStart(e.target.value)} hint="The template's steps are dated from this day." />
           </>}

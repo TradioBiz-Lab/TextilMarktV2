@@ -18,9 +18,9 @@ export function PlanStarter({ order, asgn }) {
 
   useEffect(() => {
     let live = true
-    planTemplatesApi.get(order.buyerId).then(t => { if (live) setTemplate(t) }).catch(() => { if (live) setTemplate(null) })
+    planTemplatesApi.get(order.buyerId, order.id).then(t => { if (live) setTemplate(t) }).catch(() => { if (live) setTemplate(null) })
     return () => { live = false }
-  }, [order.buyerId])
+  }, [order.buyerId, order.id])
 
   const stepsOf = o => (o.assignments || []).reduce((best, a) => Math.max(best, (a.stages || []).filter(s => !s.isDelivery).length), 0)
   const siblings = order.masterOrderId

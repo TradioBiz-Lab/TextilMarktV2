@@ -243,7 +243,8 @@ export const voiceApi = {
 
 // A customer's saved production plan (one per customer).
 export const planTemplatesApi = {
-  get: buyerId => api.get(`/plan-templates/${buyerId}`),
+  // `orderId`: the plan that style takes (a replen run takes the customer's replen plan).
+  get: (buyerId, orderId) => api.get(`/plan-templates/${buyerId}`, orderId ? { params: { orderId } } : undefined),
   save: (buyerId, fromOrderId, fromMfrId) => api.post(`/plan-templates/${buyerId}`, { fromOrderId, fromMfrId }),
 }
 
