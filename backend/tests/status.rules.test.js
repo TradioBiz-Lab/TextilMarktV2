@@ -59,6 +59,19 @@ describe('setting the status', () => {
     assert.equal((await as(master).post(base, { status: 'On Hold', note: 'Customer paused the range' })).status, 200)
   })
 
+  test('On Hold remembers the day it started: a new reason keeps it, leaving On Hold clears it', async () => {
+    const { master, base } = await arrange()
+    const split = r => r.body.assignments[0]
+    const first = await as(master).post(base, { status: 'On Hold', note: 'Customer paused the range' })
+    const since = split(first).onHoldSince
+    assert.ok(since && Math.abs(new Date(since) - Date.now()) < 60000, 'stamped now')
+    const again = await as(master).post(base, { status: 'On Hold', note: 'Fabric not okay' })
+    assert.equal(split(again).onHoldSince, since)
+    assert.equal(split(again).note, 'Fabric not okay')
+    const back = await as(master).post(base, { status: 'Processing' })
+    assert.equal(split(back).onHoldSince, null)
+  })
+
   test('only Tradio marks a step blocked; the factory cannot', async () => {
     const { master, mfr } = await arrange()
     const step = `/api/orders/ST-001/assignments/${mfr._id}/stages/0`

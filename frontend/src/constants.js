@@ -476,7 +476,7 @@ export const deliveryStatus = (order, asgn) => {
 export const MEASUREMENT_LABELS = [['customer_submission', 'Customer Submission'], ['fit_approval', 'Fit Approval'], ['pp_approval', 'PP Approval'], ['inline_qc', 'Inline QC'], ['final_qc', 'Final QC']]
 export const MEASUREMENT_LABEL_NAME = Object.fromEntries(MEASUREMENT_LABELS)
 
-export const PHASES = [['production', 'Production'], ['development', 'New Product Development'], ['replen', 'Replen']]
+export const PHASES = [['production', 'Production'], ['development', 'New Product Development'], ['replen', 'Pre-Production']]
 export const PHASE_LABEL = Object.fromEntries(PHASES)
 const PRE_PRODUCTION = ['development', 'replen']
 export const isPrePhase = phase => PRE_PRODUCTION.includes(phase)
@@ -508,6 +508,24 @@ export function styleStatus(order) {
 /** How many of a style's factories are on hold while the style itself goes on (shown as "N factories on hold"). */
 export const factoriesOnHold = order => (styleStatus(order) === 'On Hold' ? 0
   : (order?.assignments || []).filter(a => a.status === 'On Hold' && !deliveryStatus(order, a).delivered).length)
+/** A style on hold this many days is no longer waited for: its master order counts as complete without it. */
+export const LONG_HOLD_DAYS = 30
+/**
+ * A style nobody is working on any more: delivered, or on hold (every open split) for over LONG_HOLD_DAYS. The hold is
+ * counted from the day the split was put on hold (`onHoldSince`), or from when it was last touched for older records.
+ */
+export function styleSettled(order, now = Date.now()) {
+  const st = styleStatus(order)
+  if (st === 'Delivered') return true
+  if (st !== 'On Hold') return false
+  const limit = now - LONG_HOLD_DAYS * 86400000
+  return (order.assignments || []).filter(a => !deliveryStatus(order, a).delivered).every(a => {
+    const since = new Date(a.onHoldSince || a.updatedAt || NaN).getTime()
+    return Number.isFinite(since) && since < limit
+  })
+}
+/** A master order is complete when it has styles and every one is settled: it lists below the ones still being made. */
+export const masterOrderComplete = orders => (orders || []).length > 0 && orders.every(o => styleSettled(o))
 /** A group of styles (a master order): Delayed if any is, Delivered once all are, On Hold only if all live ones are. */
 export function masterOrderStatus(orders) {
   const st = (orders || []).map(styleStatus)

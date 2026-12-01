@@ -326,6 +326,9 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
   (full snapshot, who, when, why), then removes the live document; a failed record write aborts the
   drop. Admins edit master orders (name, season) and drop styles from the Orders page; the record is
   viewable on the Audit Log page. See docs/SCHEMA.md.
+- **A complete master order lists last** (Dashboard, Orders, Reports): every style delivered, or on hold for over 30 days
+  (`masterOrderComplete` / `styleSettled` in `frontend/src/constants.js`, counted from the split's `onHoldSince`). The
+  `replen` stage is shown as **Pre-Production**; ordering a replen is still called a replen.
 - Categories are free-text; `season` is enum-restricted (`SS26, FW26, SS27, FW27, SS28`).
 
 ## Security posture (preserve all of this during any change)

@@ -125,7 +125,7 @@ function nextDeliveryLine(rows, role, todayNum) {
  */
 function pipelineLines(pre, role, userId, todayNum) {
   const lines = []
-  for (const [phase, title] of [['replen', 'Replen'], ['development', 'New product development']]) {
+  for (const [phase, title] of [['replen', 'Pre-Production'], ['development', 'New product development']]) {
     const styles = (pre || []).filter(o => phaseOf(o) === phase)
     if (!styles.length) continue
     const pcs = styles.reduce((n, o) => n + (o.totalQty || 0), 0)

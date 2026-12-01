@@ -3,7 +3,7 @@ import { useNavState } from '../../navState.js'
 import { CalendarClock, AlertTriangle, Package, Ban, CircleDot, CheckCircle2, Search, BarChart3, Folder, MessageCircle, Calendar, ChevronDown, ChevronRight, Play, Download, ArrowRight, Sparkles } from '../../icons.jsx'
 import {
   T, dayNumber, getToday, fmtN, effectiveEta, planProgress, deliveryStatus, splitDue,
-  stageStatusOf, stageIsOverdue, isStageDone, inFlightStages, stageProgressLabel, stageVariance, phaseOf, PHASES, PHASE_LABEL, isPreProduction, styleOnHold, fmtDate, dueDates,
+  stageStatusOf, stageIsOverdue, isStageDone, inFlightStages, stageProgressLabel, stageVariance, phaseOf, PHASES, PHASE_LABEL, isPreProduction, styleOnHold, fmtDate, dueDates, masterOrderComplete,
 } from '../../constants.js'
 import { toCsvCell } from '../../csvCell.js'
 import { Btn, Card, EmptyState, FlexRow, Modal, Mono, LoadingScreen, PageHeader, ProductThumb, StatCard, activateOnKey } from '../../components/ui.jsx'
@@ -304,13 +304,15 @@ export function ReportingPage({ onOpen, initialMo }) {
       g.rows.sort((a, b) => (rank[a.health] - rank[b.health])
         || ((a.daysToDelivery ?? 9e9) - (b.daysToDelivery ?? 9e9)))
     }
-    // A master order with everything delivered goes below the ones still being made.
-    const allDelivered = g => g.rows.length > 0 && !g.unassigned?.length && g.rows.every(r => r.health === 'done')
+    // A complete master order (everything delivered, or on hold for over a month) goes below the ones still being made.
+    // Counted over all the master order's styles: a style on hold has no row here.
+    const allDelivered = g => g.rows.length > 0 && !g.unassigned?.length
+      && masterOrderComplete(g.moId === '__none__' ? g.rows.map(r => r.order) : (allOrders || []).filter(o => o.masterOrderId === g.moId))
     result.sort((a, b) => (allDelivered(a) - allDelivered(b))
       || a.buyerCompany.localeCompare(b.buyerCompany)
       || new Date(b.mo?.createdAt || 0) - new Date(a.mo?.createdAt || 0))
     return result
-  }, [filtered, unassigned, masterOrders])
+  }, [filtered, unassigned, masterOrders, allOrders])
 
   const handledMo = useRef(null)
   useEffect(() => {

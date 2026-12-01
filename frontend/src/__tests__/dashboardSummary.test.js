@@ -63,13 +63,13 @@ describe('dashboard summary: Replen and New Product Development', () => {
       replen({ product: 'Skirt' }),
     ]
     const text = await runPre([order({ delivery: '2026-12-31' })], pre)
-    expect(text).toMatch(/Replen: \*\*3 styles\*\* \(1,700 pcs\), 1 with a factory and 2 waiting for one; 1 step past plan\. Earliest expected delivery: \*\*Flared Top\*\* on 15 Dec 2026\./)
+    expect(text).toMatch(/Pre-Production: \*\*3 styles\*\* \(1,700 pcs\), 1 with a factory and 2 waiting for one; 1 step past plan\. Earliest expected delivery: \*\*Flared Top\*\* on 15 Dec 2026\./)
   })
 
   test('New Product Development gets its own line, and nothing is said for an empty stage', async () => {
     const text = await runPre([], [replen({ phase: 'development', product: 'Wrap Dress' })])
     expect(text).toMatch(/New product development: \*\*1 style\*\*, none with a factory yet\./)
-    expect(text).not.toMatch(/Replen:/)
+    expect(text).not.toMatch(/Pre-Production:/)
     expect(text).not.toMatch(/No orders yet/)
   })
 
@@ -77,7 +77,7 @@ describe('dashboard summary: Replen and New Product Development', () => {
     const done = order({ assignments: [{ mid: 'm1', qty: 100, status: 'Delivered', stages: [stage({ isDelivery: true, status: 'done', unitsDone: 1 })] }] })
     const text = await runPre([done], [replen({ product: 'Flared Top' })])
     expect(text).toMatch(/delivered, nothing is in progress/)
-    expect(text).toMatch(/Replen: \*\*1 style\*\*/)
+    expect(text).toMatch(/Pre-Production: \*\*1 style\*\*/)
   })
 
   test('with production delivered but a style on hold or waiting for a factory, it says so instead of "nothing is in progress"', async () => {

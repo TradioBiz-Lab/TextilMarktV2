@@ -107,7 +107,7 @@ export function StyleStatusMenu({ order, canStatus, canStage, canDrop, onPromote
               {item(`Move to ${PHASE_LABEL[otherPre]}`, { icon: <ArrowLeft size={13} />, onClick: () => movePre(otherPre) })}
             </>) : (<>
               {item('Move back to New Product Development', { icon: <ArrowLeft size={13} />, disabled: anyDelivered, hint: anyDelivered ? 'A style with a delivered split stays in production' : undefined, onClick: () => setDemoting('development') })}
-              {item('Move back to Replen', { icon: <ArrowLeft size={13} />, disabled: anyDelivered, hint: anyDelivered ? 'A style with a delivered split stays in production' : undefined, onClick: () => setDemoting('replen') })}
+              {item('Move back to Pre-Production', { icon: <ArrowLeft size={13} />, disabled: anyDelivered, hint: anyDelivered ? 'A style with a delivered split stays in production' : undefined, onClick: () => setDemoting('replen') })}
             </>)}
           </>)}
           {canDrop && (<>

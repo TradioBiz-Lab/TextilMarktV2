@@ -219,6 +219,9 @@ const assignmentSchema = new mongoose.Schema({
   // What was actually delivered for this split, in pieces. Often differs from `qty` (short or over
   // shipments), so it is recorded separately and never used to rewrite the order quantity. null = not recorded.
   deliveredQty: { type: Number, default: null, min: 0 },
+  // The day this split was put On Hold (cleared when it leaves On Hold). A new reason on a split already on hold
+  // does not move it, so "on hold for over a month" can be told.
+  onHoldSince: { type: Date, default: null },
   stages: [stageSchema],                       // dynamic count per order
   // The plan this split had before the style moved to production, kept as it stood (read only). Set when Move to
   // production replaced it with the customer's standard plan; absent on every other split.

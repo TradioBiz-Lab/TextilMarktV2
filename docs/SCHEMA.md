@@ -166,6 +166,10 @@ change, and it is audited as `Size Breakup Updated`.
   qty       Number              required, min: 1
   deliveredQty Number           pieces actually delivered, default null (= not recorded); often differs from qty,
                                 recorded via POST .../delivered-qty by Tradio or the split's factory, never rewrites qty
+  onHoldSince  Date | null       the day this split was put On Hold; a new reason on the same hold keeps it, leaving
+                                On Hold clears it. A style on hold for over 30 days counts as settled, and a master
+                                order whose styles are all delivered or settled lists last (`masterOrderComplete`,
+                                frontend/src/constants.js). The screens call the `replen` stage Pre-Production.
   status    String              enum (see Order Status Values below), default: "Processing"
   sub       String              split label — "M1", "M2", … (unique per order)
   note      String              latest free-text note, default: ""

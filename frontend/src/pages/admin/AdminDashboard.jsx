@@ -4,7 +4,7 @@ import { capsFor } from '../../caps.js'
 import { FileIntoStyle } from '../../components/FileIntoStyle.jsx'
 import { CustomerActions } from '../../components/CustomerActions.jsx'
 import { ShoppingBag, Factory, Package, Siren, Target, Check, Shirt, Layers, ClipboardList, Megaphone, ChevronRight, Building2, Truck, FlaskConical, RefreshCw, Scissors, ArrowRight, Clock } from '../../icons.jsx'
-import { T, ST, productionMetrics, productionOrders, developmentOrders, replenOrders, phaseOf, isExpiringSoon, isExpired, getToday, dayNumber, effectiveEta, withBuyerPrefix, fmtDate, styleStatus, masterOrderStatus, inFlightStages } from '../../constants.js'
+import { T, ST, productionMetrics, productionOrders, developmentOrders, replenOrders, phaseOf, isExpiringSoon, isExpired, getToday, dayNumber, effectiveEta, withBuyerPrefix, fmtDate, styleStatus, masterOrderStatus, masterOrderComplete, inFlightStages } from '../../constants.js'
 import { StatCard, Card, Grid, EmptyState, Mono, PageHeader, Badge, Btn, FlexRow, Modal, Select, Textarea, Input, Alert, LoadingScreen, DocCard } from '../../components/ui.jsx'
 import { useApp } from '../../context.jsx'
 
@@ -18,8 +18,9 @@ function buildOrdersByMasterOrder(orders, masterOrders) {
   })
   const orderedKeys = masterOrders.map(mo => mo.id).filter(id => groups[id])
   Object.keys(groups).forEach(k => { if (k !== '__unassigned__' && !orderedKeys.includes(k)) orderedKeys.push(k) })
-  // A master order with everything delivered goes below the ones still being made (the sort keeps the rest in order).
-  const allDelivered = k => groups[k].every(o => styleStatus(o) === 'Delivered')
+  // A complete master order (everything delivered, or on hold for over a month) goes below the ones still being made
+  // (the sort keeps the rest in order).
+  const allDelivered = k => masterOrderComplete(groups[k])
   orderedKeys.sort((a, b) => allDelivered(a) - allDelivered(b))
   if (groups.__unassigned__) orderedKeys.push('__unassigned__')
 
@@ -247,7 +248,7 @@ export function AdminDashboard({ onNavigate, onOpen }) {
               <StatCard key="deliv" label="Delivered" value={prod.stylesDelivered} icon={<Truck size={19} color={T.success} />} bg={T.successBg} onClick={go('reports')} hint="Open Reports" />,
               <StatCard key="prod" label="In production" value={prod.stylesInProduction} note={prod.stylesOnHold ? `incl. ${prod.stylesOnHold} on hold` : undefined} icon={<Scissors size={19} color="#92400e" />} bg="#fef9c3" onClick={go('orders')} hint="Open Orders" />,
               <StatCard key="pre" label="New product development" value={inDevelopment} icon={<FlaskConical size={19} color="#5b21b6" />} bg="#ede9fe" onClick={go('orders', { phase: 'development' })} hint="Open New Product Development" />,
-              <StatCard key="replen" label="Replen" value={inReplen} icon={<RefreshCw size={19} color="#0f766e" />} bg="#ccfbf1" onClick={go('orders', { phase: 'replen' })} hint="Open Replen" />,
+              <StatCard key="replen" label="Pre-Production" value={inReplen} icon={<RefreshCw size={19} color="#0f766e" />} bg="#ccfbf1" onClick={go('orders', { phase: 'replen' })} hint="Open Replen" />,
             ])}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18 }}>
               {caps.isAdmin && group('Products (pieces)', [
@@ -294,7 +295,7 @@ export function AdminDashboard({ onNavigate, onOpen }) {
                         // Say how many are still in New Product Development or Replen, so they are not lost in the count.
                         const npd = group.orders.filter(o => phaseOf(o) === 'development').length
                         const rep = group.orders.filter(o => phaseOf(o) === 'replen').length
-                        return npd || rep ? ` (${[npd ? `${npd} NPD` : '', rep ? `${rep} Replen` : ''].filter(Boolean).join(', ')})` : ''
+                        return npd || rep ? ` (${[npd ? `${npd} NPD` : '', rep ? `${rep} Pre-Production` : ''].filter(Boolean).join(', ')})` : ''
                       })()}</span>
                       {/* A customer sees its master orders here without a status (no "Delayed" on its own home page); Tradio and factories keep it. */}
                       {!caps.isBuyer && <span style={{ padding: '3px 12px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: st.bg, color: st.c, border: `1px solid ${st.c}22`, whiteSpace: 'nowrap' }}>{overallStatus}</span>}

@@ -56,7 +56,7 @@ describe('search in the top bar', () => {
 
   test('says what each result is and where it leads', () => {
     const [style] = searchItems(index, '4002')
-    expect(style).toMatchObject({ kind: 'style', title: 'Midi Dress with Belt', badge: 'Replen' })
+    expect(style).toMatchObject({ kind: 'style', title: 'Midi Dress with Belt', badge: 'Pre-Production' })
     expect(style.sub).toContain('FYLSS26WD-4002')
     expect(style.sub).toContain('FYLTR Replen SS26')
     const [mo] = searchItems(index, 'core series')
@@ -77,7 +77,7 @@ describe('search in the top bar', () => {
     ] })
     const badge = id => idx.find(i => i.id === id).badge
     expect([badge('D'), badge('H')]).toEqual(['Delivered', 'On hold'])
-    expect(badge('R')).not.toMatch(/Delivered|hold|production/i)
+    expect(badge('R')).toBe('Pre-Production')
     expect(idx.find(i => i.id === 'R').sub).toMatch(/1,200 pcs/)
   })
 })

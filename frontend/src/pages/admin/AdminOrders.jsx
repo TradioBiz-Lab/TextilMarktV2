@@ -4,7 +4,7 @@ import { Plus, Search, Folder, FileSpreadsheet, Package, Check, Ban, AlertTriang
 import {
   T, SEASONS, ORDER_STATUSES, seasonsFor,
   isStageDone, stageIsOverdue, stageKindOf, stageProgressLabel, stageVariance, stageActualVariance, stagePct, fmtStageDate, effectiveEta, styleStatus,
-  CELL_STATE, cellState, buildMatrixSpine, withBuyerPrefix, getToday, PHASES, PHASE_LABEL, phaseOf, styleOnHold, moDetailsForm, moDetailsPayload
+  CELL_STATE, cellState, buildMatrixSpine, withBuyerPrefix, getToday, PHASES, PHASE_LABEL, phaseOf, styleOnHold, masterOrderComplete, moDetailsForm, moDetailsPayload
 } from '../../constants.js'
 import { Badge, Btn, Card, EmptyState, Mono, FlexRow, PageHeader, Select, Input, Textarea, FileUpload, LoadingScreen, useToast, fileUploadPayload, ProductThumb, Modal, activateOnKey } from '../../components/ui.jsx'
 import { useApp } from '../../context.jsx'
@@ -126,8 +126,9 @@ export function AdminOrders({ onOpen, onOpenMo, initialStatus, initialMo, initia
     if (!q && sfilt === 'All' && phase === 'production') {
       masterOrders.forEach(m => { if (!orders.some(o => o.masterOrderId === m.id)) result.push({ moId: m.id, mo: m, orders: [] }) })
     }
-    // A master order with everything delivered goes below the ones still being made.
-    const allDelivered = g => g.orders.length > 0 && g.orders.every(o => styleStatus(o) === 'Delivered')
+    // A complete master order (everything delivered, or on hold for over a month) goes below the ones still being made.
+    // Counted over all its styles, not only the ones the search or filter leaves.
+    const allDelivered = g => masterOrderComplete(g.moId === '__none__' ? g.orders : orders.filter(o => o.masterOrderId === g.moId))
     result.sort((a, b) => {
       if (a.moId === '__none__') return 1
       if (b.moId === '__none__') return -1

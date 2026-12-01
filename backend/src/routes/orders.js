@@ -248,6 +248,7 @@ const enrichOrder = (o, viewerMfrId = null, { forBuyer = false } = {}) => {
       status:     splitStatus(o, a),
       sub:        a.sub,
       note:       a.note,
+      onHoldSince: a.status === 'On Hold' ? a.onHoldSince || null : null,
       updatedAt:  a.updatedAt,
       stages:     (a.stages || []).map(s => {
         const responsible = s.responsibleId && typeof s.responsibleId === 'object' && s.responsibleId.name ? s.responsibleId : null
@@ -350,7 +351,7 @@ const cleanBrand = v => {
 // Swap the plan of some of a style's splits for template steps dated from `startISO`. The steps a split had are kept
 // as they stood (assignment.priorStages, added to any kept before), its Delivery step stays (or is made, on
 // `deliveryISO`), and what was filed on an old step follows it into the history. Returns how many splits changed.
-async function swapPlansForTemplate(orderId, steps, { startISO, deliveryISO = 'NA', byName = '', onlyMfrId = null }) {
+export async function swapPlansForTemplate(orderId, steps, { startISO, deliveryISO = 'NA', byName = '', onlyMfrId = null }) {
   // Read plain (ids, not populated people) so the steps kept as history are written back exactly as they stood.
   const plain = await Order.findById(orderId, 'buyerId assignments').lean()
   const set = {}
@@ -388,7 +389,7 @@ async function swapPlansForTemplate(orderId, steps, { startISO, deliveryISO = 'N
 }
 
 /** The message that stops a plan swap while updates from the floor still point at the steps about to go, or null. */
-async function waitingFloorUpdates(orderId) {
+export async function waitingFloorUpdates(orderId) {
   const waiting = await FieldUpdate.countDocuments({ orderId, state: 'new' })
   return waiting ? `${waiting} update${waiting === 1 ? '' : 's'} from the floor ${waiting === 1 ? 'is' : 'are'} waiting on this style. Confirm or dismiss ${waiting === 1 ? 'it' : 'them'} in Field Updates first: the steps they point at are about to be replaced.` : null
 }
@@ -949,6 +950,10 @@ router.post('/:orderId/assignments/:mfrId', requireAuth, updateLimiter, async (r
         'assignments.$.status':    status,
         'assignments.$.note':      note ?? '',
         'assignments.$.updatedAt': new Date(),
+        // On hold since the day it was first put there: a later reason on the same hold keeps that day.
+        'assignments.$.onHoldSince': status !== 'On Hold' ? null
+          : current.assignments?.[0]?.status === 'On Hold' ? current.assignments[0].onHoldSince || current.assignments[0].updatedAt || new Date()
+          : new Date(),
       }},
       { new: true }
     ).populate('buyerId', BUYER_FIELDS).populate('assignments.mfrId', MFR_FIELDS).populate('assignments.stages.responsibleId', 'name company code role').populate('assignments.stages.updates.byUser', 'name role').lean()
