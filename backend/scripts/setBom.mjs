@@ -15,7 +15,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import mongoose from 'mongoose'
 import { Order } from '../src/models/Order.js'
+import crypto from 'node:crypto'
 import { BomImage } from '../src/models/BomImage.js'
+import { TrimPicture } from '../src/models/TrimPicture.js'
+import { fromDataUrl } from '../src/lib/fileStore.js'
 import { AuditLog } from '../src/models/AuditLog.js'
 import { cleanBom } from '../src/lib/bom.js'
 import { connectGuarded, disconnect, apply, flag, fail } from './partners-shared.mjs'
@@ -40,6 +43,7 @@ const picture = name => {
   if (!kind || !fs.existsSync(f)) fail(`Picture "${name}" is not a JPEG, PNG or WebP in ${path.dirname(f)}.`)
   return `data:image/${kind};base64,${fs.readFileSync(f).toString('base64')}`
 }
+// A picture the line already shows is not sent again, so a re-run changes nothing.
 const cleaned = cleanBom({ items: want.items.map(i => ({ ...i, id: old.get(String(i.name || '').trim().toLowerCase()), image: picture(i.image) })) }, o.bom)
 if (cleaned.error) fail(cleaned.error)
 for (const i of want.items) for (const [k, max] of [['name', 120], ['description', 200], ['perPiece', 40], ['forOrder', 40], ['section', 60]])
@@ -52,10 +56,18 @@ for (const i of cleaned.items) {
 }
 if (apply) {
   if (cleaned.dropImages.length) await BomImage.deleteMany({ orderId: id, itemId: { $in: cleaned.dropImages } })
-  for (const im of cleaned.setImages) await BomImage.updateOne({ orderId: id, itemId: im.itemId }, { $set: { dataUrl: im.dataUrl } }, { upsert: true })
+  // A picture is kept once and shared (models/TrimPicture.js). From this machine it goes into the database; the server
+  // moves it to its file store (Stratus on Live) the first time the style's pictures are read there.
+  for (const im of cleaned.setImages) {
+    const f = fromDataUrl(im.dataUrl)
+    const hash = crypto.createHash('sha256').update(f.buffer).digest('hex')
+    const pic = await TrimPicture.findOneAndUpdate({ hash }, { $setOnInsert: { hash, mimeType: f.mimeType, size: f.buffer.length, dataUrl: im.dataUrl } }, { upsert: true, new: true }).lean()
+    cleaned.items.find(i => i.id === im.itemId).pictureId = pic._id
+  }
+  if (cleaned.setImages.length) await BomImage.deleteMany({ orderId: id, itemId: { $in: cleaned.setImages.map(im => im.itemId) } })
   await Order.updateOne({ _id: id }, { $set: { bom: { items: cleaned.items, updatedBy: admin._id, updatedAt: new Date() } } }, { runValidators: false })
   await AuditLog.create({ byUser: admin._id, action: 'BOM Updated', detail: `${id}: ${cleaned.items.length} items, by ${admin.name} (script, on Ankit's instruction)` })
   const now = await Order.findById(id, 'bom').lean()
-  say(`saved: ${now.bom.items.length} items on ${id}, ${now.bom.items.filter(i => i.hasImage).length} with a picture (${await BomImage.countDocuments({ orderId: id })} pictures kept).`)
+  say(`saved: ${now.bom.items.length} items on ${id}, ${now.bom.items.filter(i => i.hasImage).length} with a picture (${await BomImage.countDocuments({ orderId: id })} still in the old per-style store; ${await TrimPicture.countDocuments()} shared pictures in all).`)
 } else say('dry run only. Re-run with --apply to write.')
 await disconnect()

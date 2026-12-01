@@ -26,7 +26,8 @@ export function cleanBom(body, existing) {
     const id = old ? old.id : crypto.randomBytes(6).toString('hex')
     seen.add(id)
     let hasImage = !!old?.hasImage
-    if (raw.image === null) { if (hasImage) dropImages.push(id); hasImage = false }
+    let pictureId = old?.pictureId || null
+    if (raw.image === null) { if (hasImage) dropImages.push(id); hasImage = false; pictureId = null }
     else if (raw.image !== undefined) {
       if (typeof raw.image !== 'string' || !IMAGE_RE.test(raw.image)) return { error: `The picture of "${name}" must be a JPEG, PNG or WebP image` }
       if (raw.image.length > BOM_IMAGE_MAX_CHARS) return { error: `The picture of "${name}" is too large` }
@@ -34,7 +35,7 @@ export function cleanBom(body, existing) {
     }
     items.push({
       id, section: str(raw.section, 60), name, description: str(raw.description, 200),
-      perPiece: str(raw.perPiece, 40), forOrder: str(raw.forOrder, 40), hasImage, checks: old?.checks || [], evidence: old?.evidence || [],
+      perPiece: str(raw.perPiece, 40), forOrder: str(raw.forOrder, 40), hasImage, pictureId, checks: old?.checks || [], evidence: old?.evidence || [],
     })
   }
   for (const [id, old] of before) if (!seen.has(id) && old.hasImage) dropImages.push(id)

@@ -297,13 +297,15 @@ const orderSchema = new mongoose.Schema({
     default: null,
   },
   // The bill of materials as a checklist (lib/bom.js): the items the style needs, and a tick per factory when someone
-  // has seen an item there. Pictures are kept in `bomimages`. null when the style has none.
+  // has seen an item there. A line's picture is a shared TrimPicture (`pictureId`); older ones are in `bomimages` until first read. null when the style has none.
   bom: {
     type: new mongoose.Schema({
       items: { type: [new mongoose.Schema({
         id: { type: String, required: true },
         section: { type: String, default: '' }, name: { type: String, required: true }, description: { type: String, default: '' },
         perPiece: { type: String, default: '' }, forOrder: { type: String, default: '' }, hasImage: { type: Boolean, default: false },
+        // Its picture, kept once and shared by every style that shows it (models/TrimPicture.js).
+        pictureId: { type: mongoose.Schema.Types.ObjectId, ref: 'TrimPicture', default: null },
         checks: { type: [new mongoose.Schema({
           mfrId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
           by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }, byName: { type: String, default: '' },

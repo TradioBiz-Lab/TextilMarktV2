@@ -32,6 +32,7 @@ import { cleanBom, bomOut } from '../lib/bom.js'
 import { openVisitOf } from './visits.js'
 import { readPhoto } from './fieldUpdates.js'
 import { saveFile, removeFile, fileStoreProblem } from '../lib/fileStore.js'
+import { keepTrimPicture, bomPictures } from '../lib/trimPictures.js'
 import { dayIST } from '../lib/geo.js'
 
 // Categories are now free-text — no validation needed
@@ -3350,7 +3351,16 @@ router.post('/:id/bom', requireAuth, requireAdmin, updateLimiter, async (req, re
     if (cleaned.error) return res.status(400).json({ error: cleaned.error })
     const value = cleaned.items.length ? { items: cleaned.items, updatedBy: req.user.id, updatedAt: new Date() } : null
     if (cleaned.dropImages.length) await BomImage.deleteMany({ orderId: existing._id, itemId: { $in: cleaned.dropImages } })
-    for (const im of cleaned.setImages) await BomImage.updateOne({ orderId: existing._id, itemId: im.itemId }, { $set: { dataUrl: im.dataUrl } }, { upsert: true })
+    // A picture is kept once and shared (lib/trimPictures.js): the same label on ten styles is one file.
+    if (cleaned.setImages.length) {
+      const problem = fileStoreProblem()
+      if (problem) return res.status(503).json({ error: `Pictures cannot be saved right now: ${problem}` })
+      for (const im of cleaned.setImages) {
+        const pic = await keepTrimPicture(im.dataUrl, { req })
+        cleaned.items.find(i => i.id === im.itemId).pictureId = pic._id
+      }
+      await BomImage.deleteMany({ orderId: existing._id, itemId: { $in: cleaned.setImages.map(im => im.itemId) } })
+    }
     const order = await POPULATED(Order.findByIdAndUpdate(existing._id, { $set: { bom: value } }, { new: true })).lean()
     await AuditLog.create({ byUser: req.user.id, action: 'BOM Updated', detail: `${existing._id}: ${value ? `${value.items.length} item${value.items.length === 1 ? '' : 's'}` : 'removed'}, by ${req.user.name}` })
     res.json(enrichFor(order, req))
@@ -3360,11 +3370,10 @@ router.post('/:id/bom', requireAuth, requireAdmin, updateLimiter, async (req, re
 // GET /api/orders/:id/bom/images - the pictures of the items, by item id. Anyone who may read the style.
 router.get('/:id/bom/images', requireAuth, async (req, res) => {
   try {
-    const order = await Order.findById(req.params.id, 'buyerId assignments.mfrId').lean()
+    const order = await Order.findById(req.params.id, 'buyerId assignments.mfrId bom').lean()
     if (!order) return res.status(404).json({ error: 'Order not found' })
     if (!maySeeStyle(req.user, order)) return res.status(403).json({ error: 'Forbidden' })
-    const rows = await BomImage.find({ orderId: order._id }, 'itemId dataUrl').lean()
-    res.json(Object.fromEntries(rows.map(r => [r.itemId, r.dataUrl])))
+    res.json(await bomPictures(order, { req }))
   } catch (err) { console.error('[orders]', err); res.status(500).json({ error: 'Server error' }) }
 })
 

@@ -377,8 +377,15 @@ bom: null | {
   and rule as a tick; `photo: null` removes it): a Document of type `bom_evidence` with `bomItemId`, `internal: true`, kept
   in the file store like the other floor photos. A new photo replaces the last; adding one also ticks the item.
 - Everyone on the style reads the items. A factory or coordinator is sent only its own factories' ticks; a customer none.
-- Collection `bomimages`: `{ orderId: String, itemId: String, dataUrl: String }`, unique on the pair, read together by
-  `GET /api/orders/:id/bom/images`. Kept out of the order so the list of styles stays light.
+- A line's picture is a shared record: `items[].pictureId` → collection `trimpictures`
+  `{ hash (SHA-256 of the bytes, unique), mimeType, size, dataUrl | storage: { driver, bucket, key } }`. The same picture
+  put on another style finds the record by its hash, so a label on ten styles is one file, kept through the file store
+  (`lib/fileStore.js`, key `trims/<hash>.<ext>`; Stratus on Live). `GET /api/orders/:id/bom/images` returns a style's
+  pictures by item id as data URLs (`lib/trimPictures.js`); `pictureId` is never sent to the browser. Taking a picture
+  off a line only clears the pointer: the file stays for the styles that still show it.
+- Collection `bomimages` (`{ orderId, itemId, dataUrl }`) is where pictures were kept before, one copy per style. A row
+  is moved to `trimpictures` the first time that style's pictures are read on the server, and removed. A picture loaded
+  by `scripts/setBom.mjs` sits in `trimpictures.dataUrl` until its first read, when the server moves it to the driver.
 
 ### Embedded: `stages[].updates`
 

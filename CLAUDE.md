@@ -329,6 +329,10 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
 - **A complete master order lists last** (Dashboard, Orders, Reports): every style delivered, or on hold for over 30 days
   (`masterOrderComplete` / `styleSettled` in `frontend/src/constants.js`, counted from the split's `onHoldSince`). The
   `replen` stage is shown as **Pre-Production**; ordering a replen is still called a replen.
+- **A BOM picture is kept once and shared.** `Order.bom.items[].pictureId` points at a `TrimPicture` found by the hash of
+  its bytes (`lib/trimPictures.js`), stored through the file store like the floor photos (Stratus on Live). Never write
+  `bomimages` again: it only holds older pictures until their style is next read. Stratus works only inside a request on
+  AppSail, so a script puts a picture in the database and the server moves it on first read.
 - Categories are free-text; `season` is enum-restricted (`SS26, FW26, SS27, FW27, SS28`).
 
 ## Security posture (preserve all of this during any change)

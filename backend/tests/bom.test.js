@@ -7,10 +7,14 @@ import { cleanBom, bomOut } from '../src/lib/bom.js'
 import { FactoryVisit } from '../src/models/FactoryVisit.js'
 import { BomImage } from '../src/models/BomImage.js'
 import { Document } from '../src/models/Document.js'
+import { TrimPicture } from '../src/models/TrimPicture.js'
+import { Order } from '../src/models/Order.js'
+import { registerFileDriver } from '../src/lib/fileStore.js'
+import { forgetTrimPictures } from '../src/lib/trimPictures.js'
 
 before(async () => { await startTestDb(); await startServer(); await FactoryVisit.init() })
 after(async () => { await stopServer(); await stopTestDb() })
-beforeEach(clearDb)
+beforeEach(async () => { await clearDb(); delete process.env.FILE_STORE; forgetTrimPictures() })
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC'
 const AT = { lat: 26.85, lng: 75.8, accuracy: 15 }
@@ -131,5 +135,96 @@ describe('the checklist on a style', () => {
     assert.equal(await Document.countDocuments({ type: 'bom_evidence' }), 0)
     assert.equal((await api.post(url, { mfrId: String(b._id), photo: PNG })).status, 403, 'not a factory of his')
     for (const who of [buyer, a]) assert.equal((await as(who).post(url, { mfrId: String(a._id), photo: PNG })).status, 403)
+  })
+})
+
+describe('pictures on a bill of materials are kept once and shared', () => {
+  async function twoStyles() {
+    const admin = await makeAdmin({ name: 'Asha' }); const buyer = await makeBuyer(); const a = await makeMfr({ company: 'Factory A' })
+    for (const id of ['S-1', 'S-2']) assert.equal((await as(admin).post('/api/orders', orderPayload({ id, buyerId: buyer._id, mfrId: a._id, totalQty: 100, product: 'Jacket' }))).status, 201)
+    return { admin, buyer, a }
+  }
+  const LABEL = [{ section: 'Labels', name: 'Main label', image: PNG }]
+
+  test('the same picture on two styles is one record, and each style shows it', async () => {
+    const { admin, a } = await twoStyles()
+    const one = (await as(admin).post('/api/orders/S-1/bom', { items: LABEL })).body.bom.items
+    const two = (await as(admin).post('/api/orders/S-2/bom', { items: LABEL })).body.bom.items
+    assert.equal(await TrimPicture.countDocuments(), 1)
+    assert.equal(await BomImage.countDocuments(), 0, 'nothing in the old per-style store')
+    assert.equal(one[0].pictureId, undefined, 'the record id is not sent to the browser')
+    assert.deepEqual((await as(a).get('/api/orders/S-1/bom/images')).body, { [one[0].id]: PNG })
+    assert.deepEqual((await as(a).get('/api/orders/S-2/bom/images')).body, { [two[0].id]: PNG })
+    // Taking it off one style leaves the other's picture where it is.
+    assert.equal((await as(admin).post('/api/orders/S-1/bom', { items: [{ id: one[0].id, name: 'Main label', image: null }] })).status, 200)
+    assert.deepEqual((await as(a).get('/api/orders/S-1/bom/images')).body, {})
+    assert.deepEqual((await as(a).get('/api/orders/S-2/bom/images')).body, { [two[0].id]: PNG })
+  })
+
+  test('with a file driver the bytes leave the database, under a key made from the picture itself', async () => {
+    const kept = new Map(); let puts = 0
+    registerFileDriver('memory', { put: async (key, buffer) => { puts++; kept.set(key, buffer); return { bucket: 'test-bucket' } }, get: async key => kept.get(key), remove: async key => { kept.delete(key) } })
+    process.env.FILE_STORE = 'memory'
+    const { admin, a } = await twoStyles()
+    const one = (await as(admin).post('/api/orders/S-1/bom', { items: LABEL })).body.bom.items
+    await as(admin).post('/api/orders/S-2/bom', { items: LABEL })
+    const pic = await TrimPicture.findOne().lean()
+    assert.equal(puts, 1, 'stored once for both styles')
+    assert.equal(pic.dataUrl, null)
+    assert.deepEqual([pic.storage.driver, pic.storage.bucket, pic.storage.key], ['memory', 'test-bucket', `trims/${pic.hash}.png`])
+    forgetTrimPictures()
+    assert.deepEqual((await as(a).get('/api/orders/S-1/bom/images')).body, { [one[0].id]: PNG })
+  })
+
+  test('a picture from the old per-style store moves to the shared one the first time the style is read', async () => {
+    const { admin, a } = await twoStyles()
+    const items = (await as(admin).post('/api/orders/S-1/bom', { items: [{ section: 'Labels', name: 'Main label' }, { name: 'Hang tag' }] })).body.bom.items
+    // As pictures were kept before: a row per style and item, and only a flag on the line.
+    await BomImage.create([{ orderId: 'S-1', itemId: items[0].id, dataUrl: PNG }, { orderId: 'S-1', itemId: 'gone', dataUrl: PNG }])
+    await Order.updateOne({ _id: 'S-1', 'bom.items.id': items[0].id }, { $set: { 'bom.items.$.hasImage': true } })
+    const kept = new Map()
+    registerFileDriver('memory', { put: async (key, buffer) => { kept.set(key, buffer); return {} }, get: async key => kept.get(key), remove: async () => {} })
+    process.env.FILE_STORE = 'memory'
+    assert.deepEqual((await as(a).get('/api/orders/S-1/bom/images')).body, { [items[0].id]: PNG })
+    assert.equal(await BomImage.countDocuments(), 0, 'moved, and the row of a line that is gone is cleared')
+    assert.equal(kept.size, 1)
+    const line = (await Order.findById('S-1').lean()).bom.items[0]
+    assert.equal(String(line.pictureId), String((await TrimPicture.findOne().lean())._id))
+    forgetTrimPictures()
+    assert.deepEqual((await as(a).get('/api/orders/S-1/bom/images')).body, { [items[0].id]: PNG }, 'and reads the same afterwards')
+  })
+
+  test('a picture loaded into the database is moved to the driver when it is next read; a driver that fails loses nothing', async () => {
+    const { admin, a } = await twoStyles()
+    const one = (await as(admin).post('/api/orders/S-1/bom', { items: LABEL })).body.bom.items
+    assert.ok((await TrimPicture.findOne().lean()).dataUrl, 'kept in the database while no driver is on')
+    let fail = true; const kept = new Map()
+    registerFileDriver('memory', { put: async (key, buffer) => { if (fail) throw new Error('bucket away'); kept.set(key, buffer); return {} }, get: async key => kept.get(key), remove: async () => {} })
+    process.env.FILE_STORE = 'memory'
+    forgetTrimPictures()
+    assert.deepEqual((await as(a).get('/api/orders/S-1/bom/images')).body, { [one[0].id]: PNG }, 'still shown')
+    assert.ok((await TrimPicture.findOne().lean()).dataUrl, 'and still in the database')
+    fail = false; forgetTrimPictures()
+    assert.deepEqual((await as(a).get('/api/orders/S-1/bom/images')).body, { [one[0].id]: PNG })
+    const pic = await TrimPicture.findOne().lean()
+    assert.deepEqual([pic.dataUrl, pic.storage.driver, kept.size], [null, 'memory', 1])
+  })
+
+  test('a driver that will not write a key twice: a file left by an earlier, unfinished save is used', async () => {
+    const kept = new Map()
+    registerFileDriver('memory', {
+      put: async (key, buffer) => { if (kept.has(key)) throw new Error('object already exists'); kept.set(key, buffer); return {} },
+      get: async key => { if (!kept.has(key)) throw new Error('no such object'); return kept.get(key) }, remove: async () => {},
+    })
+    process.env.FILE_STORE = 'memory'
+    const { admin, a } = await twoStyles()
+    const one = (await as(admin).post('/api/orders/S-1/bom', { items: LABEL })).body.bom.items
+    await TrimPicture.deleteMany({})   // the file is in the bucket, its record is not
+    await Order.updateOne({ _id: 'S-1' }, { $set: { 'bom.items.0.pictureId': null } }); forgetTrimPictures()
+    const again = await as(admin).post('/api/orders/S-1/bom', { items: [{ id: one[0].id, name: 'Main label', image: PNG }] })
+    assert.equal(again.status, 200, JSON.stringify(again.body))
+    assert.deepEqual([kept.size, await TrimPicture.countDocuments()], [1, 1])
+    forgetTrimPictures()
+    assert.deepEqual((await as(a).get('/api/orders/S-1/bom/images')).body, { [one[0].id]: PNG })
   })
 })
