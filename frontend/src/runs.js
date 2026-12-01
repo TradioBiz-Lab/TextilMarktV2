@@ -51,3 +51,22 @@ export function stylesWithRuns(orders) {
   for (const o of list) { const k = styleIdOf(o, byId); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o) }
   return [...groups.values()].map(g => { const runs = g.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)); return { order: currentRun(runs), runs } })
 }
+
+/** The papers that belong to the style and so show on every run of it: its reference files, not one order's papers. */
+export const STYLE_DOC_TYPES = ['tech_pack', 'measurements', 'bom', 'pattern', 'lab_dip', 'test_report']
+
+/**
+ * The style's papers filed on its other runs, newest first, each marked with the run it was filed on (`carriedFrom`).
+ * A run shows these under its own, so a replen starts with the tech pack, size chart, lab dips and test reports the
+ * style already has. Step papers and one garment's measured workbook stay with their own run.
+ */
+export function carriedDocs(order, runs, docs) {
+  const others = (runs || []).filter(r => r.id !== order?.id).map(r => r.id)
+  if (!others.length) return []
+  return (docs || []).filter(d => d.isActive !== false && others.includes(String(d.orderId)) && STYLE_DOC_TYPES.includes(d.type) && d.stageIndex == null && !d.measurementSessionId)
+    .map(d => ({ ...d, carriedFrom: String(d.orderId) }))
+    .sort((a, b) => new Date(b.uploadedAt || b.createdAt || 0) - new Date(a.uploadedAt || a.createdAt || 0))
+}
+
+/** The run whose bill of materials a run with none shows: the newest other run that has one, or null. */
+export const styleBomRun = (order, runs) => (order?.bom ? null : (runs || []).find(r => r.id !== order?.id && r.bom?.items?.length) || null)

@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { styleIdOf, runsOf, runLabel, currentRun, stylesWithRuns } from '../runs.js'
+import { styleIdOf, runsOf, runLabel, currentRun, stylesWithRuns, carriedDocs, styleBomRun } from '../runs.js'
 import { buildSearchIndex, searchItems } from '../search.js'
 
 const split = status => [{ status, stages: [] }]
@@ -44,5 +44,28 @@ describe('a style and its replens are one style with several runs', () => {
     // An older run's own ID still finds the style.
     expect(searchItems(idx, 'CB-DRESS-001').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-008'])
     expect(searchItems(idx, 'CB-DRESS-011').filter(i => i.kind === 'style').map(h => h.id)).toEqual(['CB-DRESS-008'])
+  })
+  test('a run shows the style papers filed on its other runs, but not their step papers or measured garments', () => {
+    const docs = [
+      { id: 'd1', orderId: 'CB-DRESS-001', type: 'tech_pack', uploadedAt: '2026-07-22' },
+      { id: 'd2', orderId: 'CB-DRESS-001', type: 'lab_dip', uploadedAt: '2026-08-01' },
+      { id: 'd3', orderId: 'CB-DRESS-001', type: 'test_report', stageIndex: 4 },          // filed on a step of that run
+      { id: 'd4', orderId: 'CB-DRESS-001', type: 'measurements', measurementSessionId: 'm1' },   // one garment measured
+      { id: 'd5', orderId: 'CB-DRESS-001', type: 'PO' },                                  // that order's own paper
+      { id: 'd6', orderId: 'CB-DRESS-001', type: 'tech_pack', isActive: false },
+      { id: 'd7', orderId: 'CB-DRESS-008', type: 'measurements' },
+      { id: 'd8', orderId: 'CB-SHIRT-006', type: 'tech_pack' },
+    ]
+    const runs = runsOf(again, all)
+    expect(carriedDocs(again, runs, docs).map(d => [d.id, d.carriedFrom])).toEqual([['d2', 'CB-DRESS-001'], ['d1', 'CB-DRESS-001']])
+    expect(carriedDocs(first, runs, docs).map(d => d.id)).toEqual(['d7'])
+    expect(carriedDocs(other, runsOf(other, all), docs)).toEqual([])
+  })
+  test('a run with no bill of materials shows the newest one another run has', () => {
+    const withBom = { ...first, bom: { items: [{ id: 'a', name: 'Main label' }] } }
+    const runs = [third, again, withBom]
+    expect(styleBomRun(again, runs).id).toBe('CB-DRESS-001')
+    expect(styleBomRun(withBom, runs)).toBe(null)
+    expect(styleBomRun(again, [third, again, first])).toBe(null)
   })
 })

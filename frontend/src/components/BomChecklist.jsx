@@ -240,8 +240,13 @@ function BomEditor({ order, images, onClose }) {
  * edits the list; everyone else reads it. (A coordinator has his own large version at the top of the page.)
  */
 // `inFolder`: drawn inside the BOM folder of Documents & Assets, which is itself the fold, so the list starts open.
-export function BomSection({ order, inFolder = false }) {
-  const { currentUser, checkBomItem } = useApp()
+// `styleFrom`: another run of the same style whose list this run shows while it has none of its own (read only: a tick
+// says an item was seen for one run's trims, so ticks are never shared). Tradio can take the list onto this run.
+export function BomSection({ order: own, inFolder = false, styleFrom = null, styleFromName = '' }) {
+  const carried = !own.bom && !!styleFrom?.bom
+  const order = carried ? { ...own, id: styleFrom.id, bom: { ...styleFrom.bom, items: styleFrom.bom.items.map(i => ({ ...i, checks: [], evidence: [] })) } } : own
+  const { currentUser, checkBomItem, setBom } = useApp()
+  const [taking, setTaking] = useState(false)
   const toast = useToast()
   const [busy, setBusy] = useState('')   // `${itemId}:${factoryId}` while a tick is being saved
   const caps = capsFor(currentUser)
@@ -255,7 +260,7 @@ export function BomSection({ order, inFolder = false }) {
   const factoryName = id => (order.assignments || []).find(a => String(a.mid) === String(id))?.mfrCompany || 'the factory'
   // Tradio ticks an item as seen at a factory from here too (the coordinator has his own large list): one box per
   // factory making the style. Everyone else only reads who ticked.
-  const factories = caps.editBom ? (order.assignments || []).filter(a => a.mid) : []
+  const factories = caps.editBom && !carried ? (order.assignments || []).filter(a => a.mid) : []
   const tick = async (item, mfrId, checked) => {
     setBusy(`${item.id}:${mfrId}`)
     try { await checkBomItem(order.id, item.id, String(mfrId), checked) }
@@ -270,8 +275,22 @@ export function BomSection({ order, inFolder = false }) {
           Bill of materials{bom ? ` · ${bom.items.length} items${caps.isBuyer ? '' : ` · ${bom.items.filter(i => i.checks.length).length} checked`}` : ''}
           {bom && <ChevronDown size={12} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }} />}
         </button>
-        {caps.editBom && <Btn size="sm" variant="ghost" onClick={() => setEditing(true)} icon={bom ? <Pencil size={11} /> : <Plus size={11} />}>{bom ? 'Edit' : 'Add'}</Btn>}
+        {caps.editBom && !carried && <Btn size="sm" variant="ghost" onClick={() => setEditing(true)} icon={bom ? <Pencil size={11} /> : <Plus size={11} />}>{bom ? 'Edit' : 'Add'}</Btn>}
       </FlexRow>
+      {carried && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12.5, color: T.text, background: T.infoBg, border: `1px solid ${T.infoBorder}`, borderRadius: 8, padding: '7px 10px', marginBottom: 8 }}>
+          <span style={{ flex: 1, minWidth: 180 }}>The style's list, from <b>{styleFromName || 'an earlier run'}</b>. This run has no list of its own yet, so nothing can be ticked here.</span>
+          {caps.editBom && <Btn size="sm" disabled={taking} onClick={async () => {
+            setTaking(true)
+            try {
+              // Quantities for the order are that run's own, so they are left out; pictures come across (one shared file each).
+              await setBom(own.id, bom.items.map(i => ({ section: i.section, name: i.name, description: i.description, perPiece: i.perPiece, forOrder: '', vendor: i.vendor || '', vendorContact: i.vendorContact || '', ...(images[i.id] ? { image: images[i.id] } : {}) })))
+              toast('The list is now on this run', 'success')
+            } catch (e) { toast(e?.message || 'Could not copy the list', 'error') }
+            finally { setTaking(false) }
+          }}>{taking ? 'Copying…' : 'Use this list on this run'}</Btn>}
+        </div>
+      )}
       {!bom && <div style={{ fontSize: 12, color: T.textMuted }}>Not added yet. Add the fabric, trims, labels and packing the style needs; the coordinator ticks each one off at the factory.</div>}
       {bom && open && (
         <div style={{ border: `1px solid ${T.border}`, borderRadius: 10, background: '#fff', overflow: 'hidden' }}>
@@ -289,7 +308,7 @@ export function BomSection({ order, inFolder = false }) {
                     {SHOW_CONSUMPTION && <div style={{ fontSize: 11.5, color: T.textMuted, marginTop: 1 }}>{[item.perPiece && `${item.perPiece} per piece`, item.forOrder && `${item.forOrder} for the order`].filter(Boolean).join(' · ')}</div>}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end', flexShrink: 0 }}>
-                    {item.checks.length === 0 && !caps.isBuyer && !factories.length && <span style={{ fontSize: 11, color: T.textLight }}>not checked yet</span>}
+                    {item.checks.length === 0 && !caps.isBuyer && !factories.length && !carried && <span style={{ fontSize: 11, color: T.textLight }}>not checked yet</span>}
                     {factories.filter(a => !checkAt(item, a.mid)).map(a => (
                       <button key={a.mid} type="button" role="checkbox" aria-checked="false" disabled={busy === `${item.id}:${a.mid}`} onClick={() => tick(item, a.mid, true)}
                         aria-label={`${item.name}: tick as seen at ${a.mfrCompany || 'the factory'}`} title={`Tick when the item has been seen at ${a.mfrCompany || 'the factory'}`}
@@ -320,7 +339,7 @@ export function BomSection({ order, inFolder = false }) {
           ))}
         </div>
       )}
-      {editing && <BomEditor order={order} images={images} onClose={() => setEditing(false)} />}
+      {editing && <BomEditor order={own} images={images} onClose={() => setEditing(false)} />}
       {zoom && <Zoom src={zoom} onClose={() => setZoom(null)} />}
     </div>
   )

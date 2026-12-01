@@ -32,7 +32,7 @@ import { QuickStageModal } from './QuickStageModal.jsx'
 import { ownerForSplit, ownerCopyLabel } from '../../ownerCopy.js'
 import { ProductLinkEditor } from '../../components/ProductLinkEditor.jsx'
 import { SizeBreakupSection } from '../../components/SizeBreakup.jsx'
-import { runsOf, runLabel } from '../../runs.js'
+import { runsOf, runLabel, carriedDocs, styleBomRun } from '../../runs.js'
 import { BomSection } from '../../components/BomChecklist.jsx'
 import { MeasuredSection } from '../quality/MeasureSheet.jsx'
 
@@ -337,6 +337,10 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
   const selectedAsgn = order.assignments?.find(a => String(a.mid) === effectiveMid) || null
 
   const orderDocs = docs.filter(d => String(d.orderId) === String(order.id) && d.isActive !== false)
+  // The style's papers filed on its other runs (tech pack, size chart, lab dips, test reports): shown on this run too.
+  const styleDocs = carriedDocs(order, runs, docs)
+  const bomFrom = styleBomRun(order, runs)
+  const runName = id => { const r = runs.find(x => x.id === id); return r ? runLabel(r, masterOrders).split(' · ')[0] : id }
   const mfrDocs = docs.filter(d => d.mfrId && d.stageIndex == null && (order.assignments || []).some(a => String(a.mid) === String(d.mfrId)) && d.isActive !== false)
   const txnDocs = effectiveMid
     ? orderDocs.filter(d => d.stageIndex == null || String(d.mfrId || '') === effectiveMid)
@@ -774,8 +778,8 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
       ? order.photos.map(p => ({ src: p.image, colourway: p.colourway || '', label: p.colourway || order.product, accent: cwByName[p.colourway] ? swatchHex(cwByName[p.colourway], resolveNamedColor) : null }))
       : heroImgUrl ? [{ src: heroImgUrl, colourway: '', label: order.product }] : []
     const planNames = (order.assignments || []).flatMap(a => (a.stages || []).map(st => st.name)).join(' | ')
-    const refDocNeeded = type => type === 'lab_dip' ? (/lab\s*dip/i.test(planNames) || orderDocs.some(d => d.type === type))
-      : type === 'test_report' ? (/\b(fpt|gpt)\b|test/i.test(planNames) || orderDocs.some(d => d.type === type)) : true
+    const refDocNeeded = type => type === 'lab_dip' ? (/lab\s*dip/i.test(planNames) || orderDocs.some(d => d.type === type) || styleDocs.some(d => d.type === type))
+      : type === 'test_report' ? (/\b(fpt|gpt)\b|test/i.test(planNames) || orderDocs.some(d => d.type === type) || styleDocs.some(d => d.type === type)) : true
     const checklist = [
       {
         key: 'image', label: gallery.length > 1 ? `Product Images (${gallery.length})` : 'Product Image', uploaded: !!heroImgUrl, canUpload: caps.uploadProductPhoto,
@@ -784,11 +788,11 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
       ...Object.keys(refDocLabels).filter(refDocNeeded).map(type => {
         // The style's own files. A workbook recorded with the quality module is not listed as a file: it shows under
         // "Measured garments" in the same folder, with its stage, size and result.
-        const typeDocs = orderDocs.filter(d => d.type === type && !d.measurementSessionId)
+        const typeDocs = [...orderDocs.filter(d => d.type === type && !d.measurementSessionId), ...styleDocs.filter(d => d.type === type)]
         const doc = typeDocs[0]
         const uploadProps = type === 'pattern' ? PATTERN_FILE_PROPS : type === 'measurements' ? MEASUREMENTS_FILE_PROPS : {}
         return {
-          key: type, label: refDocLabels[type], uploaded: !!doc || (type === 'bom' && !!order.bom), doc, docs: typeDocs, uploadProps, canUpload: caps.uploadReferenceDocs,
+          key: type, label: refDocLabels[type], uploaded: !!doc || (type === 'bom' && (!!order.bom || !!bomFrom)), doc, docs: typeDocs, uploadProps, canUpload: caps.uploadReferenceDocs,
           file: refDocFiles[type], err: refDocErrs[type], uploading: refDocUploading === type,
           onFile: f => setRefDocFiles(p => ({ ...p, [type]: f })),
           onErr: e => setRefDocErrs(p => ({ ...p, [type]: e })),
@@ -1063,13 +1067,13 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                     style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 14px', minHeight: 56, cursor: 'pointer' }}>
                     {item.preview}
                     <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 800, color: '#0f172a' }}>{item.label}</span>
-                    {docChip(item.uploaded, !item.uploaded ? 'Pending' : item.key === 'bom' && !item.doc ? 'Checklist added' : 'Uploaded')}
+                    {docChip(item.uploaded, !item.uploaded ? 'Pending' : item.key === 'bom' && !item.doc ? (order.bom ? 'Checklist added' : 'From the style') : item.doc?.carriedFrom ? 'From the style' : 'Uploaded')}
                     <ChevronRight size={14} color="#475569" style={{ transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }} />
                   </div>
                   {isOpen && (
                     <div style={{ padding: 12, borderTop: `1px solid ${T.border}` }}>
                       {/* The checklist the coordinator ticks at the factory lives in this folder, above any BOM file. */}
-                      {item.key === 'bom' && <BomSection order={order} inFolder />}
+                      {item.key === 'bom' && <BomSection order={order} inFolder styleFrom={bomFrom} styleFromName={bomFrom ? runName(bomFrom.id) : ''} />}
                       {item.key === 'image' ? (
                         // Every product photo, its colourway, and the upload (the gallery shows exactly these).
                         <ProductPhotos order={order} canEdit={item.canUpload} />
@@ -1079,9 +1083,10 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                           const groups = []
                           for (const d of (item.docs || [item.doc])) {
                             const step = d.stageIndex != null ? stageNameForDoc(orders, d) : null
-                            const key = d.stageIndex != null ? `s${d.stageIndex}` : 'product'
+                            // A paper filed on another run of the style is listed under that run's name, after this run's own.
+                            const key = d.carriedFrom ? `r${d.carriedFrom}` : d.stageIndex != null ? `s${d.stageIndex}` : 'product'
                             let g = groups.find(x => x.key === key)
-                            if (!g) groups.push(g = { key, index: d.stageIndex ?? -1, label: step || (d.stageIndex != null ? `Step ${d.stageIndex + 1}` : 'Uploaded to the product'), docs: [] })
+                            if (!g) groups.push(g = { key, index: d.carriedFrom ? 1000 + groups.length : d.stageIndex ?? -1, label: d.carriedFrom ? `From ${runName(d.carriedFrom)}` : step || (d.stageIndex != null ? `Step ${d.stageIndex + 1}` : 'Uploaded to the product'), docs: [] })
                             g.docs.push(d)
                           }
                           groups.sort((a, b) => a.index - b.index)
