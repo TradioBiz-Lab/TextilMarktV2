@@ -241,7 +241,9 @@ function BomEditor({ order, images, onClose }) {
  */
 // `inFolder`: drawn inside the BOM folder of Documents & Assets, which is itself the fold, so the list starts open.
 export function BomSection({ order, inFolder = false }) {
-  const { currentUser } = useApp()
+  const { currentUser, checkBomItem } = useApp()
+  const toast = useToast()
+  const [busy, setBusy] = useState('')   // `${itemId}:${factoryId}` while a tick is being saved
   const caps = capsFor(currentUser)
   const images = useBomImages(order)
   const [editing, setEditing] = useState(false)
@@ -251,6 +253,15 @@ export function BomSection({ order, inFolder = false }) {
   const bom = order.bom
   if (caps.isCoord || (!bom && !caps.editBom)) return null
   const factoryName = id => (order.assignments || []).find(a => String(a.mid) === String(id))?.mfrCompany || 'the factory'
+  // Tradio ticks an item as seen at a factory from here too (the coordinator has his own large list): one box per
+  // factory making the style. Everyone else only reads who ticked.
+  const factories = caps.editBom ? (order.assignments || []).filter(a => a.mid) : []
+  const tick = async (item, mfrId, checked) => {
+    setBusy(`${item.id}:${mfrId}`)
+    try { await checkBomItem(order.id, item.id, String(mfrId), checked) }
+    catch (e) { toast(e?.message || 'Could not save the tick', 'error') }
+    finally { setBusy('') }
+  }
   return (
     <div style={{ marginTop: inFolder ? 0 : 16, marginBottom: inFolder ? 14 : 0 }}>
       <FlexRow gap={8} style={{ marginBottom: 7 }}>
@@ -278,17 +289,30 @@ export function BomSection({ order, inFolder = false }) {
                     {SHOW_CONSUMPTION && <div style={{ fontSize: 11.5, color: T.textMuted, marginTop: 1 }}>{[item.perPiece && `${item.perPiece} per piece`, item.forOrder && `${item.forOrder} for the order`].filter(Boolean).join(' · ')}</div>}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end', flexShrink: 0 }}>
-                    {item.checks.length === 0 && !caps.isBuyer && <span style={{ fontSize: 11, color: T.textLight }}>not checked yet</span>}
+                    {item.checks.length === 0 && !caps.isBuyer && !factories.length && <span style={{ fontSize: 11, color: T.textLight }}>not checked yet</span>}
+                    {factories.filter(a => !checkAt(item, a.mid)).map(a => (
+                      <button key={a.mid} type="button" role="checkbox" aria-checked="false" disabled={busy === `${item.id}:${a.mid}`} onClick={() => tick(item, a.mid, true)}
+                        aria-label={`${item.name}: tick as seen at ${a.mfrCompany || 'the factory'}`} title={`Tick when the item has been seen at ${a.mfrCompany || 'the factory'}`}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 500, color: T.textMuted, background: '#fff', border: 'none', padding: '1px 0', cursor: 'pointer', fontFamily: 'inherit', opacity: busy === `${item.id}:${a.mid}` ? 0.5 : 1 }}>
+                        <span style={{ width: 16, height: 16, borderRadius: 4, border: `1.5px solid ${T.borderHover || T.border}`, background: '#fff', flexShrink: 0 }} />
+                        {a.mfrCompany || 'Factory'}
+                      </button>
+                    ))}
                     {(item.evidence || []).map(e => (
                       <span key={e.docId} title={`Photo at ${factoryName(e.mfrId)}${e.byName ? ` by ${e.byName}` : ''}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: T.textMuted }}>
                         <EvidenceThumb docId={e.docId} size={36} onOpen={setZoom} /> photo, {factoryName(e.mfrId)}
                       </span>
                     ))}
-                    {item.checks.map(c => (
-                      <span key={c.mfrId} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 500, color: T.successDeep, background: T.successBg, border: `1px solid ${T.successBorder}`, borderRadius: 8, padding: '1px 7px' }}>
-                        <Check size={11} strokeWidth={3} /> {factoryName(c.mfrId)}{c.byName ? `, ${c.byName}` : ''}, {fmtDate(c.at)}
-                      </span>
-                    ))}
+                    {item.checks.map(c => {
+                      const mine = factories.some(a => String(a.mid) === String(c.mfrId))
+                      const badge = { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 500, color: T.successDeep, background: T.successBg, border: `1px solid ${T.successBorder}`, borderRadius: 8, padding: '1px 7px', fontFamily: 'inherit' }
+                      const words = <><Check size={11} strokeWidth={3} /> {factoryName(c.mfrId)}{c.byName ? `, ${c.byName}` : ''}, {fmtDate(c.at)}</>
+                      // For Tradio the badge is the ticked box: pressing it takes the tick back.
+                      return mine
+                        ? <button key={c.mfrId} type="button" role="checkbox" aria-checked="true" disabled={busy === `${item.id}:${c.mfrId}`} onClick={() => tick(item, c.mfrId, false)}
+                            aria-label={`${item.name}: ticked at ${factoryName(c.mfrId)}. Press to take the tick back`} title="Press to take the tick back" style={{ ...badge, cursor: 'pointer', opacity: busy === `${item.id}:${c.mfrId}` ? 0.5 : 1 }}>{words}</button>
+                        : <span key={c.mfrId} style={badge}>{words}</span>
+                    })}
                   </div>
                 </div>
               ))}
