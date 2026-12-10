@@ -158,6 +158,23 @@ describe("a customer's SOP", () => {
     assert.equal((await as(buyer).get('/api/sops/file?orderId=SOP-001')).body.dataUrl, PDF, 'read back from the store')
   })
 
+  test('an SOP saved before file types were recorded still opens as a PDF after it moves to the store', async () => {
+    const { buyer, mfr } = await arrange()
+    // As Live's records were: no mimeType, no storage, the PDF in the database.
+    await CustomerSop.collection.insertOne({ buyerId: buyer._id, name: 'Old SOP', fileName: 'old.pdf', dataUrl: PDF, text: 'Stage 4', createdAt: new Date(), updatedAt: new Date() })
+    await CustomerSopHindi.collection.insertOne({ buyerId: buyer._id, fileName: 'old-hi.pdf', dataUrl: HINDI_PDF, createdAt: new Date(), updatedAt: new Date() })
+    const kept = new Map()
+    registerFileDriver('memory', { put: async (key, buffer) => { kept.set(key, buffer); return {} }, get: async key => kept.get(key), remove: async () => {} })
+    process.env.FILE_STORE = 'memory'
+    for (let i = 0; i < 3; i++) {
+      forgetSopFiles()
+      assert.equal((await as(mfr).get('/api/sops/file?orderId=SOP-001')).body.dataUrl, PDF, `English, read ${i + 1}`)
+      assert.equal((await as(mfr).get('/api/sops/file?orderId=SOP-001&lang=hi')).body.dataUrl, HINDI_PDF, `Hindi, read ${i + 1}`)
+    }
+    assert.equal(kept.size, 2)
+    assert.equal((await CustomerSop.findOne().lean()).mimeType, 'application/pdf')
+  })
+
   test('Kriyaa is offered the SOP for Tradio and a factory, never a customer; the coordinator gate lets the file through', async () => {
     const has = role => toolsFor({ role }).some(t => t.name === 'get_customer_sop')
     assert.deepEqual([has('admin'), has('manufacturer'), has('buyer')], [true, true, false])

@@ -42,13 +42,15 @@ export const forgetSopFiles = () => cache.clear()   // tests
 async function readPdf(Model, rec, buyerId, lang, req) {
   const key = rec.storage?.key
   if (key && cache.has(key)) return cache.get(key)
-  const dataUrl = await loadFile(rec, { req })
+  // Every SOP file is a PDF. Records saved before 10 Dec 2026 have no mimeType, and a file read from the store without
+  // one comes back as application/octet-stream, which the viewer will not draw.
+  const dataUrl = await loadFile({ ...rec, mimeType: 'application/pdf' }, { req })
   if (!dataUrl) return null
   if (key) { cache.set(key, dataUrl); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value) }
   if (rec.dataUrl && !rec.storage?.driver && usesDriver()) {
     try {
       const kept = await keepPdf(buyerId, lang, fromDataUrl(rec.dataUrl).buffer, req)
-      if (kept.storage) await Model.updateOne({ _id: rec._id, dataUrl: rec.dataUrl }, { $set: { storage: kept.storage, dataUrl: null } })
+      if (kept.storage) await Model.updateOne({ _id: rec._id, dataUrl: rec.dataUrl }, { $set: { storage: kept.storage, dataUrl: null, mimeType: 'application/pdf' } })
     } catch (err) { console.error('[sops] could not move an SOP to the file store', String(buyerId), lang, err.message) }
   }
   return dataUrl
@@ -207,11 +209,12 @@ router.post('/:buyerId', requireAuth, requireAdmin, async (req, res) => {
       catch (err) { console.error('[sops] could not read the PDF', err.message) }
     }
     const kept = await keepPdf(buyerId, 'en', Buffer.from(m[1], 'base64'), req)
-    const before = await CustomerSop.findOne({ buyerId }, 'storage').lean()
-    const saved = await CustomerSop.findOneAndUpdate({ buyerId },
+    // The record as it was, in the same step as the write: the file it pointed at is the one to remove.
+    const before = await CustomerSop.findOneAndUpdate({ buyerId },
       { $set: { name: name.trim().slice(0, 200), fileName: typeof fileName === 'string' ? fileName.slice(0, 300) : '', ...kept, text: words.slice(0, MAX_TEXT), uploadedBy: req.user.id, uploadedByName: req.user.name || '' } },
-      { new: true, upsert: true, setDefaultsOnInsert: true, projection: '-dataUrl' }).lean()
+      { new: false, upsert: true, setDefaultsOnInsert: true, projection: 'storage' }).lean()
     await removeFile(before, { req })
+    const saved = await CustomerSop.findOne({ buyerId }, '-dataUrl').lean()
     // A Hindi copy translated the SOP that was just replaced, so it goes too: the floor must never read an old version.
     const oldHindi = await CustomerSopHindi.findOneAndDelete({ buyerId }, { projection: 'storage' }).lean()
     const hindiRemoved = !!oldHindi
