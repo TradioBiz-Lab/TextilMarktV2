@@ -4,7 +4,8 @@
 // `storage: { driver, bucket, key }`. Reads go through load(), after the route's own access checks, so nothing in a
 // bucket is ever public.
 //
-// Only routes/fieldUpdates.js writes through here. Every other upload is unchanged.
+// Written through by routes/fieldUpdates.js (floor photos, voice notes), lib/trimPictures.js (BOM pictures) and
+// routes/sops.js (a customer's SOP PDFs and their Hindi copies). Every other upload is unchanged.
 const drivers = new Map()
 
 /**

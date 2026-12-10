@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import mongoose from 'mongoose'
 import { CustomerSop } from '../src/models/CustomerSop.js'
+import { CustomerSopHindi } from '../src/models/CustomerSopHindi.js'
 import { AuditLog } from '../src/models/AuditLog.js'
 import { connectGuarded, disconnect, apply, flag, fail } from './partners-shared.mjs'
 
@@ -38,8 +39,13 @@ say(old ? `now: "${old.name}"  file ${old.fileName}  saved ${old.updatedAt.toISO
 say(`${apply ? 'saving' : 'would save'}: "${name}"  file ${path.basename(pdf)}  ${(bytes.length / 1024).toFixed(0)} KB  words ${words.length}  in the name of ${admin.name}`)
 if (apply) {
   await CustomerSop.findOneAndUpdate({ buyerId: buyer._id },
-    { $set: { name, fileName: path.basename(pdf).slice(0, 300), dataUrl: `data:application/pdf;base64,${bytes.toString('base64')}`, text: words, uploadedBy: admin._id, uploadedByName: admin.name } },
+    { $set: { name, fileName: path.basename(pdf).slice(0, 300), dataUrl: `data:application/pdf;base64,${bytes.toString('base64')}`, storage: null, mimeType: 'application/pdf', text: words, uploadedBy: admin._id, uploadedByName: admin.name } },
     { upsert: true, setDefaultsOnInsert: true })
+  // The file goes in the database; the app moves it to Stratus the first time it is opened there (a script cannot reach
+  // Stratus). A Hindi copy translated the old version, so it goes, as when the app replaces an SOP. Its file, if it was
+  // in Stratus, stays in the bucket unused: remove it from the Catalyst console if it matters.
+  const hindi = await CustomerSopHindi.findOneAndDelete({ buyerId: buyer._id }).lean()
+  if (hindi) say('removed the old Hindi copy: add the Hindi of this version in the app')
   await AuditLog.create({ byUser: admin._id, action: 'SOP Saved', detail: `${buyer.company}: "${name}" (${path.basename(pdf)}) saved by ${admin.name} (script, on Ankit's instruction)` })
   const now = await CustomerSop.findOne({ buyerId: buyer._id }).lean()
   say(`saved: file ${now.fileName}, PDF ${Math.round(now.dataUrl.length * 0.75 / 1024)} KB, words ${now.text.length}, mentions the No Return Tag: ${/No Return Tag/.test(now.text)}`)

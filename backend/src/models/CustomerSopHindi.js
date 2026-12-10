@@ -6,7 +6,11 @@ import mongoose from 'mongoose'
 const customerSopHindiSchema = new mongoose.Schema({
   buyerId:        { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   fileName:       { type: String, default: '', maxlength: 300 },
-  dataUrl:        { type: String, required: true },   // the PDF itself
+  // The PDF: in Zoho Catalyst Stratus when the server keeps files there (`storage`, see lib/fileStore.js), else in the
+  // database (`dataUrl`). One kept in the database moves to Stratus the first time it is opened on such a server.
+  dataUrl:        { type: String, default: null },
+  storage:        { type: new mongoose.Schema({ driver: String, bucket: String, key: String }, { _id: false }), default: null },
+  mimeType:       { type: String, default: 'application/pdf' },
   uploadedBy:     { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   uploadedByName: { type: String, default: '' },
 }, { timestamps: true })

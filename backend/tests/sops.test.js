@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 import { startTestDb, stopTestDb, clearDb } from './helpers/db.js'
 import { startServer, stopServer, as } from './helpers/client.js'
 import { makeMaster, makeBuyer, makeMfr, makeCoordinator, orderPayload } from './helpers/factories.js'
-import { setSopReader, setSopAnswerer, plainAnswer } from '../src/routes/sops.js'
+import { setSopReader, setSopAnswerer, plainAnswer, forgetSopFiles } from '../src/routes/sops.js'
+import { registerFileDriver } from '../src/lib/fileStore.js'
 import { CustomerSopHindi } from '../src/models/CustomerSopHindi.js'
 import { toolsFor } from '../src/routes/assistant.js'
 import { coordinatorMay } from '../src/lib/coordinator.js'
@@ -15,7 +16,8 @@ import { CustomerSop } from '../src/models/CustomerSop.js'
 
 before(async () => { await startTestDb(); await startServer() })
 after(async () => { await stopServer(); await stopTestDb() })
-beforeEach(async () => { await clearDb(); setSopReader(null); setSopAnswerer(null) })
+beforeEach(async () => { await clearDb(); setSopReader(null); setSopAnswerer(null); forgetSopFiles(); delete process.env.FILE_STORE })
+after(() => { delete process.env.FILE_STORE })
 
 const PDF = `data:application/pdf;base64,${Buffer.from('%PDF-1.4 test').toString('base64')}`
 const HINDI_PDF = `data:application/pdf;base64,${Buffer.from('%PDF-1.4 hindi').toString('base64')}`
@@ -110,6 +112,50 @@ describe("a customer's SOP", () => {
     assert.equal(plainAnswer('## Tag\n- **MOQ:** 1,000 पीस, __now__'), 'Tag\n- MOQ: 1,000 पीस, now')
     setSopAnswerer(async () => { throw new Error('down') })
     assert.equal((await as(coord).post('/api/sops/ask', { orderId: 'SOP-001', question: 'PP?' })).status, 502)
+  })
+
+  test('with a file driver (Stratus on Live) the PDFs leave the database, and a replaced file is removed', async () => {
+    const kept = new Map()
+    registerFileDriver('memory', {
+      put: async (key, buffer) => { if (kept.has(key)) throw new Error('exists'); kept.set(key, buffer); return { bucket: 'b' } },
+      get: async key => { if (!kept.has(key)) throw new Error('no such key'); return kept.get(key) },
+      remove: async key => { kept.delete(key) },
+    })
+    process.env.FILE_STORE = 'memory'
+    const { master, buyer, mfr } = await arrange()
+    assert.equal((await as(master).post(`/api/sops/${buyer._id}`, { name: 'SOP', dataUrl: PDF, text: 'Stage 4' })).status, 200)
+    assert.equal((await as(master).post(`/api/sops/${buyer._id}`, { lang: 'hi', dataUrl: HINDI_PDF })).status, 200)
+    const en = await CustomerSop.findOne().lean(), hi = await CustomerSopHindi.findOne().lean()
+    assert.equal(en.dataUrl, null); assert.equal(hi.dataUrl, null)
+    assert.match(en.storage.key, new RegExp(`^sops/${buyer._id}/en-`)); assert.match(hi.storage.key, new RegExp(`^sops/${buyer._id}/hi-`))
+    assert.equal(kept.size, 2)
+    assert.equal((await as(mfr).get('/api/sops/file?orderId=SOP-001')).body.dataUrl, PDF)
+    assert.equal((await as(buyer).get('/api/sops/file?orderId=SOP-001&lang=hi')).body.dataUrl, HINDI_PDF)
+
+    // A new version: the old English file and the old Hindi copy both leave the bucket.
+    assert.equal((await as(master).post(`/api/sops/${buyer._id}`, { name: 'SOP v8', dataUrl: HINDI_PDF, text: 'Stage 4' })).status, 200)
+    assert.deepEqual([...kept.keys()].length, 1)
+    forgetSopFiles()
+    assert.equal((await as(mfr).get('/api/sops/file?orderId=SOP-001')).body.dataUrl, HINDI_PDF)
+  })
+
+  test('an SOP kept in the database moves to the file store the first time it is opened, and still opens if that fails', async () => {
+    const { master, buyer, mfr } = await arrange()
+    assert.equal((await as(master).post(`/api/sops/${buyer._id}`, { name: 'SOP', dataUrl: PDF, text: 'Stage 4' })).status, 200)
+    assert.equal((await CustomerSop.findOne().lean()).dataUrl, PDF, 'no driver: the database keeps it, as before')
+
+    let fail = true
+    const kept = new Map()
+    registerFileDriver('memory', { put: async (key, buffer) => { if (fail) throw new Error('bucket away'); kept.set(key, buffer); return {} }, get: async key => kept.get(key), remove: async () => {} })
+    process.env.FILE_STORE = 'memory'
+    assert.equal((await as(mfr).get('/api/sops/file?orderId=SOP-001')).body.dataUrl, PDF, 'served even when the move fails')
+    assert.equal((await CustomerSop.findOne().lean()).dataUrl, PDF)
+    fail = false
+    assert.equal((await as(mfr).get('/api/sops/file?orderId=SOP-001')).body.dataUrl, PDF)
+    const moved = await CustomerSop.findOne().lean()
+    assert.equal(moved.dataUrl, null); assert.ok(moved.storage?.key); assert.equal(kept.size, 1)
+    forgetSopFiles()
+    assert.equal((await as(buyer).get('/api/sops/file?orderId=SOP-001')).body.dataUrl, PDF, 'read back from the store')
   })
 
   test('Kriyaa is offered the SOP for Tradio and a factory, never a customer; the coordinator gate lets the file through', async () => {

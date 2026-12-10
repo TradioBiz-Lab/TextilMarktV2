@@ -128,7 +128,8 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
   ElevenLabs is called directly, not through its SDK (122 MB, uploaded with every deploy). A spoken update sends the
   style's own names as key terms (`spokenTerms` in `frontend/src/capture.js`), so a client or colour is spelt right.
   The key was made by ElevenLabs' onboarding tool into `backend/.env.local` (git-ignored; `loadEnv.js` reads it after `.env`).
-  A coordinator's files go through `lib/fileStore.js` (`FILE_STORE`, default the database). `FILE_STORE=stratus` with
+  A coordinator's files, BOM pictures and a customer's SOP PDFs (English and its Hindi copy, `routes/sops.js`; one still
+  in the database moves across the first time it is opened) go through `lib/fileStore.js` (`FILE_STORE`, default the database). `FILE_STORE=stratus` with
   `STRATUS_BUCKET` keeps them in Zoho Stratus (`lib/stratusDriver.js`, the `zcatalyst-sdk-node` package, loaded on first
   use). That SDK works only on AppSail, from headers Catalyst adds to each request, so it cannot run locally or in tests
   (they use `setCatalystSdk`); it is proven on a server with `POST /api/field-updates/storage/check` (master admin)

@@ -10,6 +10,8 @@ import { AuditLog } from '../models/AuditLog.js'
 import { requireAuth, requireAdmin } from '../middleware/auth.js'
 import { COORDINATOR_ROLE } from '../lib/coordinator.js'
 import { readSopText } from '../lib/ai/extract.js'
+import crypto from 'node:crypto'
+import { saveFile, loadFile, removeFile, fromDataUrl, fileDriverName, fileStoreProblem } from '../lib/fileStore.js'
 
 // A customer's SOP (see models/CustomerSop.js). Read by Tradio, by a factory that makes one of the customer's styles,
 // by a coordinator allocated to such a factory, and (since 10 Dec 2026, Ankit's call) by the customer itself: its own SOP
@@ -20,6 +22,37 @@ const MAX_PDF_BYTES = 8 * 1024 * 1024
 const MAX_TEXT = 120000
 const isId = v => typeof v === 'string' && mongoose.Types.ObjectId.isValid(v)
 const serverError = (res, err) => { console.error('[sops]', err); res.status(500).json({ error: 'Server error' }) }
+
+// The PDFs live in the file store (lib/fileStore.js): Zoho Catalyst Stratus on Live (FILE_STORE=stratus), the database
+// elsewhere. The SOP's record keeps its name, its words and where the file is. A key is never reused (Stratus refuses to
+// write one twice), so each save gets a new one and the file it replaces is removed after.
+const usesDriver = () => fileDriverName() !== 'mongo' && !fileStoreProblem()
+const newKey = (buyerId, lang) => `sops/${buyerId}/${lang}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.pdf`
+const PDF_FIELDS = '_id dataUrl storage mimeType'
+async function keepPdf(buyerId, lang, buffer, req) {
+  const kept = await saveFile(newKey(buyerId, lang), buffer, 'application/pdf', { req })
+  return { dataUrl: kept.dataUrl || null, storage: kept.storage || null, mimeType: 'application/pdf' }
+}
+// The last few files read, so a second opening does not fetch the PDF from the bucket again. A key's bytes never change.
+const CACHE_MAX = 6
+const cache = new Map()
+export const forgetSopFiles = () => cache.clear()   // tests
+// A record's PDF as a data URL. One still in the database while Stratus is on is moved there on the way (a driver only
+// works inside a request, so a script cannot do it); if the move fails the file is still served and nothing is lost.
+async function readPdf(Model, rec, buyerId, lang, req) {
+  const key = rec.storage?.key
+  if (key && cache.has(key)) return cache.get(key)
+  const dataUrl = await loadFile(rec, { req })
+  if (!dataUrl) return null
+  if (key) { cache.set(key, dataUrl); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value) }
+  if (rec.dataUrl && !rec.storage?.driver && usesDriver()) {
+    try {
+      const kept = await keepPdf(buyerId, lang, fromDataUrl(rec.dataUrl).buffer, req)
+      if (kept.storage) await Model.updateOne({ _id: rec._id, dataUrl: rec.dataUrl }, { $set: { storage: kept.storage, dataUrl: null } })
+    } catch (err) { console.error('[sops] could not move an SOP to the file store', String(buyerId), lang, err.message) }
+  }
+  return dataUrl
+}
 
 // Tests swap the reader in; a server with no AI key keeps the file and says its words are not available to Kriyaa.
 let reader = null
@@ -88,14 +121,16 @@ router.get('/file', requireAuth, async (req, res) => {
     const buyerId = await buyerOf(req.query)
     if (!buyerId) return res.status(404).json({ error: 'Customer not found' })
     if (!(await maySee(req.user, buyerId))) return res.status(403).json({ error: 'Forbidden' })
-    const s = await CustomerSop.findOne({ buyerId }, 'name fileName dataUrl').lean()
+    const s = await CustomerSop.findOne({ buyerId }, `name fileName ${PDF_FIELDS}`).lean()
     if (!s) return res.status(404).json({ error: 'No SOP is saved for this customer yet' })
-    if (req.query.lang === 'hi') {
-      const h = await CustomerSopHindi.findOne({ buyerId }, 'fileName dataUrl').lean()
-      if (!h) return res.status(404).json({ error: 'There is no Hindi copy of this SOP yet' })
-      return res.json({ name: s.name, fileName: h.fileName || '', dataUrl: h.dataUrl })
-    }
-    res.json({ name: s.name, fileName: s.fileName || '', dataUrl: s.dataUrl })
+    const hindi = req.query.lang === 'hi'
+    const rec = hindi ? await CustomerSopHindi.findOne({ buyerId }, `fileName ${PDF_FIELDS}`).lean() : s
+    if (!rec) return res.status(404).json({ error: 'There is no Hindi copy of this SOP yet' })
+    let dataUrl
+    try { dataUrl = await readPdf(hindi ? CustomerSopHindi : CustomerSop, rec, buyerId, hindi ? 'hi' : 'en', req) }
+    catch (err) { console.error('[sops] could not read the file', err.message); return res.status(502).json({ error: 'The SOP file could not be fetched just now. Try again.' }) }
+    if (!dataUrl) return res.status(404).json({ error: 'The SOP file is missing' })
+    res.json({ name: s.name, fileName: rec.fileName || '', dataUrl })
   } catch (err) { serverError(res, err) }
 })
 
@@ -154,9 +189,11 @@ router.post('/:buyerId', requireAuth, requireAdmin, async (req, res) => {
     if (lang === 'hi') {
       const english = await CustomerSop.findOne({ buyerId }, '-dataUrl').lean()
       if (!english) return res.status(400).json({ error: 'Add the English SOP first' })
-      await CustomerSopHindi.findOneAndUpdate({ buyerId },
-        { $set: { fileName: typeof fileName === 'string' ? fileName.slice(0, 300) : '', dataUrl, uploadedBy: req.user.id, uploadedByName: req.user.name || '' } },
-        { upsert: true, setDefaultsOnInsert: true })
+      const kept = await keepPdf(buyerId, 'hi', Buffer.from(m[1], 'base64'), req)
+      const before = await CustomerSopHindi.findOneAndUpdate({ buyerId },
+        { $set: { fileName: typeof fileName === 'string' ? fileName.slice(0, 300) : '', ...kept, uploadedBy: req.user.id, uploadedByName: req.user.name || '' } },
+        { upsert: true, setDefaultsOnInsert: true, new: false, projection: 'storage' }).lean()
+      await removeFile(before, { req })
       await AuditLog.create({ byUser: req.user.id, action: 'SOP Saved', detail: `${customer.company}: Hindi copy of "${english.name}" saved by ${req.user.name}` })
       return res.json({ buyerId, ...meta(english, true) })
     }
@@ -169,11 +206,16 @@ router.post('/:buyerId', requireAuth, requireAdmin, async (req, res) => {
       try { words = String(await (reader || readSopText)(Buffer.from(m[1], 'base64')) || '').trim() }
       catch (err) { console.error('[sops] could not read the PDF', err.message) }
     }
+    const kept = await keepPdf(buyerId, 'en', Buffer.from(m[1], 'base64'), req)
+    const before = await CustomerSop.findOne({ buyerId }, 'storage').lean()
     const saved = await CustomerSop.findOneAndUpdate({ buyerId },
-      { $set: { name: name.trim().slice(0, 200), fileName: typeof fileName === 'string' ? fileName.slice(0, 300) : '', dataUrl, text: words.slice(0, MAX_TEXT), uploadedBy: req.user.id, uploadedByName: req.user.name || '' } },
+      { $set: { name: name.trim().slice(0, 200), fileName: typeof fileName === 'string' ? fileName.slice(0, 300) : '', ...kept, text: words.slice(0, MAX_TEXT), uploadedBy: req.user.id, uploadedByName: req.user.name || '' } },
       { new: true, upsert: true, setDefaultsOnInsert: true, projection: '-dataUrl' }).lean()
+    await removeFile(before, { req })
     // A Hindi copy translated the SOP that was just replaced, so it goes too: the floor must never read an old version.
-    const hindiRemoved = (await CustomerSopHindi.deleteOne({ buyerId })).deletedCount > 0
+    const oldHindi = await CustomerSopHindi.findOneAndDelete({ buyerId }, { projection: 'storage' }).lean()
+    const hindiRemoved = !!oldHindi
+    await removeFile(oldHindi, { req })
     await AuditLog.create({ byUser: req.user.id, action: 'SOP Saved', detail: `${customer.company}: "${saved.name}" saved by ${req.user.name}${words ? '' : ' (its words could not be read, so Kriyaa cannot answer from it)'}${hindiRemoved ? '; its old Hindi copy was removed' : ''}` })
     res.json({ buyerId, ...meta(saved, false), hindiRemoved })
   } catch (err) { serverError(res, err) }
