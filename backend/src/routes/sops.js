@@ -8,8 +8,9 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js'
 import { COORDINATOR_ROLE } from '../lib/coordinator.js'
 import { readSopText } from '../lib/ai/extract.js'
 
-// A customer's SOP (see models/CustomerSop.js). Read by Tradio, by a factory that makes one of the customer's styles
-// and by a coordinator allocated to such a factory; never by the customer. Tradio admins save it.
+// A customer's SOP (see models/CustomerSop.js). Read by Tradio, by a factory that makes one of the customer's styles,
+// by a coordinator allocated to such a factory, and (since 10 Dec 2026, Ankit's call) by the customer itself: its own SOP
+// only, to open on screen. Its words stay for Kriyaa, which is not offered the SOP for a customer. Tradio admins save it.
 const router = Router()
 const MAX_PDF_BYTES = 8 * 1024 * 1024
 const MAX_TEXT = 120000
@@ -21,8 +22,10 @@ let reader = null
 export function setSopReader(fn) { reader = fn }
 const canRead = () => !!reader || (!!process.env.ANTHROPIC_API_KEY && process.env.NODE_ENV !== 'test')
 
-async function maySee(user, buyerId) {
+// `words`: the /text route (Kriyaa's), which a customer is not given.
+async function maySee(user, buyerId, { words = false } = {}) {
   if (user.role === 'admin') return true
+  if (user.role === 'buyer') return !words && String(user.id) === String(buyerId)
   const factories = user.role === 'manufacturer' ? [user.id] : user.role === COORDINATOR_ROLE ? (user.factoryIds || []) : []
   if (!factories.length) return false
   return !!(await Order.exists({ buyerId, 'assignments.mfrId': { $in: factories.map(id => new mongoose.Types.ObjectId(String(id))) } }))
@@ -68,7 +71,7 @@ router.get('/text', requireAuth, async (req, res) => {
   try {
     const buyerId = await buyerOf(req.query)
     if (!buyerId) return res.status(404).json({ error: 'Customer not found' })
-    if (!(await maySee(req.user, buyerId))) return res.status(403).json({ error: 'Forbidden' })
+    if (!(await maySee(req.user, buyerId, { words: true }))) return res.status(403).json({ error: 'Forbidden' })
     const s = await CustomerSop.findOne({ buyerId }, 'name text updatedAt').lean()
     if (!s) return res.status(404).json({ error: 'No SOP is saved for this customer yet' })
     if (!s.text) return res.status(404).json({ error: 'The SOP is saved as a file, but its words could not be read. Open the file instead.' })

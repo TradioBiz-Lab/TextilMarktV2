@@ -10,8 +10,8 @@ const MAX_BYTES = 8 * 1024 * 1024
 const asDataUrl = file => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(new Error('Could not read the file')); r.readAsDataURL(file) })
 
 // The customer's SOP for the style on screen: a link that opens the PDF in a window, no download needed. Shown to
-// Tradio, the factory making the style and its coordinator (the server decides; a customer is never sent it). A Tradio
-// admin also adds or replaces the file here. `big` is the coordinator's large button; `label` its wording.
+// Tradio, the factory making the style, its coordinator and the customer itself (the server decides). A Tradio admin
+// also adds or replaces the file here. `big` is the coordinator's large button; `label` its wording.
 export function SopLink({ order, big = false, label = '' }) {
   const { currentUser } = useApp()
   const caps = capsFor(currentUser)
@@ -22,14 +22,13 @@ export function SopLink({ order, big = false, label = '' }) {
   const pick = useRef(null)
 
   useEffect(() => {
-    if (caps.isBuyer) return
     let live = true
     setSop(null)
     sopsApi.get(order.id).then(s => { if (live) setSop(s) }).catch(() => { if (live) setSop({ exists: false }) })
     return () => { live = false }
-  }, [order.id, caps.isBuyer])
+  }, [order.id])
 
-  if (caps.isBuyer || !sop) return null
+  if (!sop) return null
   const mayEdit = caps.isAdmin
   if (!sop.exists && !mayEdit) return null
 

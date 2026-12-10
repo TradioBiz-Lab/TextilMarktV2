@@ -877,7 +877,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
           {!unassigned && order.assignments?.length > 1 && (
             <Btn variant="secondary" size="sm" onClick={() => setSelectedMid(null)} icon={<ArrowLeftRight size={13} />}>All splits</Btn>
           )}
-          {/* The customer's SOP opens in a window: Tradio and the factory making the style, never the customer. */}
+          {/* The customer's SOP opens in a window: Tradio, the factory making the style and the customer itself. */}
           <SopLink order={order} />
           {/* Only a delivered style can be reordered. A customer orders it for review; Tradio adds it straight away. */}
           {caps.orderReplen && replenEligible(order) && <Btn variant="secondary" size="sm" onClick={() => setReplenOpen(true)} icon={<RefreshCw size={13} />}>{caps.isBuyer ? 'Order replen' : 'Add replen'}</Btn>}

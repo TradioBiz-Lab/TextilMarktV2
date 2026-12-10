@@ -1,5 +1,5 @@
-// A customer's SOP: Tradio saves it; Tradio, a factory making that customer's styles and a coordinator at such a
-// factory may open it; the customer never. Kriyaa is offered it for everyone but the customer.
+// A customer's SOP: Tradio saves it; Tradio, a factory making that customer's styles, a coordinator at such a
+// factory and the customer itself may open it. Kriyaa is offered it (and its words) for everyone but the customer.
 
 import test, { before, after, beforeEach, describe } from 'node:test'
 import assert from 'node:assert/strict'
@@ -28,8 +28,8 @@ async function arrange() {
 }
 
 describe("a customer's SOP", () => {
-  test('Tradio saves it with its words; the factory and its coordinator open it; the customer and others cannot', async () => {
-    const { master, buyer, mfr, outsider, coord, farCoord } = await arrange()
+  test('Tradio saves it with its words; the factory, its coordinator and the customer open it; others cannot', async () => {
+    const { master, buyer, other, mfr, outsider, coord, farCoord } = await arrange()
     assert.deepEqual((await as(master).get(`/api/sops?buyerId=${buyer._id}`)).body.exists, false)
     assert.equal((await as(mfr).post(`/api/sops/${buyer._id}`, { name: 'SOP', dataUrl: PDF })).status, 403, 'only Tradio saves it')
     assert.equal((await as(master).post(`/api/sops/${buyer._id}`, { name: 'SOP', dataUrl: 'data:image/png;base64,AAAA' })).status, 400)
@@ -39,16 +39,21 @@ describe("a customer's SOP", () => {
     assert.equal(saved.status, 200, JSON.stringify(saved.body))
     assert.deepEqual([saved.body.exists, saved.body.name, saved.body.hasText], [true, 'Manufacturer SOP v6', true])
 
-    for (const who of [master, mfr, coord]) {
+    for (const who of [master, mfr, coord, buyer]) {
       const byOrder = await as(who).get('/api/sops?orderId=SOP-001')
       assert.equal(byOrder.status, 200); assert.equal(byOrder.body.exists, true)
       assert.equal((await as(who).get('/api/sops/file?orderId=SOP-001')).body.dataUrl, PDF)
     }
-    for (const who of [buyer, outsider, farCoord]) {
+    assert.equal((await as(buyer).get(`/api/sops/file?buyerId=${buyer._id}`)).body.dataUrl, PDF)
+    assert.equal((await as(buyer).get(`/api/sops/text?buyerId=${buyer._id}`)).status, 403, 'the words are for Kriyaa, which a customer is not offered')
+    assert.equal((await as(buyer).post(`/api/sops/${buyer._id}`, { name: 'Mine', dataUrl: PDF })).status, 403, 'a customer does not save or replace it')
+    for (const who of [other, outsider, farCoord]) {
       assert.equal((await as(who).get('/api/sops?orderId=SOP-001')).status, 403)
       assert.equal((await as(who).get(`/api/sops/file?buyerId=${buyer._id}`)).status, 403)
       assert.equal((await as(who).get(`/api/sops/text?buyerId=${buyer._id}`)).status, 403)
     }
+    // Another customer cannot reach this one's SOP through its own style either.
+    assert.equal((await as(other).get('/api/sops/file?orderId=SOP-001')).status, 403)
     const words = await as(mfr).get('/api/sops/text?orderId=SOP-001')
     assert.equal(words.status, 200); assert.match(words.body.text, /2 PP samples/)
     assert.equal((await as(coord).get('/api/sops/text?orderId=SOP-001')).status, 403, 'the words are for Kriyaa, which a coordinator does not have')
