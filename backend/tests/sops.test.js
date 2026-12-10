@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { startTestDb, stopTestDb, clearDb } from './helpers/db.js'
 import { startServer, stopServer, as } from './helpers/client.js'
 import { makeMaster, makeBuyer, makeMfr, makeCoordinator, orderPayload } from './helpers/factories.js'
-import { setSopReader, setSopAnswerer } from '../src/routes/sops.js'
+import { setSopReader, setSopAnswerer, plainAnswer } from '../src/routes/sops.js'
 import { CustomerSopHindi } from '../src/models/CustomerSopHindi.js'
 import { toolsFor } from '../src/routes/assistant.js'
 import { coordinatorMay } from '../src/lib/coordinator.js'
@@ -107,6 +107,7 @@ describe("a customer's SOP", () => {
     assert.equal((await as(master).post('/api/sops/ask', { orderId: 'SOP-001', question: 'PP?' })).status, 200)
     for (const who of [buyer, outsider, farCoord]) assert.equal((await as(who).post('/api/sops/ask', { orderId: 'SOP-001', question: 'PP?' })).status, 403)
     assert.equal((await as(coord).post('/api/sops/ask', { orderId: 'SOP-001', question: '  ' })).status, 400)
+    assert.equal(plainAnswer('## Tag\n- **MOQ:** 1,000 पीस, __now__'), 'Tag\n- MOQ: 1,000 पीस, now')
     setSopAnswerer(async () => { throw new Error('down') })
     assert.equal((await as(coord).post('/api/sops/ask', { orderId: 'SOP-001', question: 'PP?' })).status, 502)
   })
