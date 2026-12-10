@@ -62,7 +62,7 @@ export function SopLink({ order, big = false, label = '' }) {
       const saved = await sopsApi.save(order.buyerId, { name: `${order.buyerCompany || 'Customer'} SOP`, fileName: file.name, dataUrl: await asDataUrl(file) })
       setSop(saved)
       const hindiNote = saved.hindiRemoved ? ' The old Hindi copy was removed: add the Hindi of this version.' : ''
-      toast((saved.hasText ? 'SOP saved. Kriyaa can answer from it.' : 'SOP saved. Its words could not be read, so Kriyaa cannot answer from it yet.') + hindiNote, saved.hasText && !saved.hindiRemoved ? 'success' : 'error')
+      toast((saved.hasText ? 'SOP saved. Kriyaa can answer from it.' : 'SOP saved. Its words could not be read, so Kriyaa cannot answer from it yet.') + hindiNote, saved.hasText ? 'success' : 'error')
     } catch (err) { toast(typeof err === 'string' ? err : (err?.message || 'Could not save the SOP'), 'error') }
     finally { setBusy('') }
   }
@@ -106,7 +106,8 @@ export function SopLink({ order, big = false, label = '' }) {
           )}
         </>
       )}
-      {open && <DocViewer doc={doc} onGetData={() => sopsApi.file(order.id, shown)} onClose={() => setOpen(false)}
+      {/* A coordinator reads it on the screen, like his other papers: nothing is downloaded to his phone. */}
+      {open && <DocViewer doc={doc} onGetData={() => sopsApi.file(order.id, shown)} onClose={() => setOpen(false)} download={!caps.isCoord}
         extra={sop.hasHindi ? <LangSwitch lang={shown} onChange={setLang} /> : null} />}
     </>
   )
