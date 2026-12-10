@@ -7,16 +7,18 @@ import assert from 'node:assert/strict'
 import { startTestDb, stopTestDb, clearDb } from './helpers/db.js'
 import { startServer, stopServer, as } from './helpers/client.js'
 import { makeMaster, makeBuyer, makeMfr, makeCoordinator, orderPayload } from './helpers/factories.js'
-import { setSopReader } from '../src/routes/sops.js'
+import { setSopReader, setSopAnswerer } from '../src/routes/sops.js'
+import { CustomerSopHindi } from '../src/models/CustomerSopHindi.js'
 import { toolsFor } from '../src/routes/assistant.js'
 import { coordinatorMay } from '../src/lib/coordinator.js'
 import { CustomerSop } from '../src/models/CustomerSop.js'
 
 before(async () => { await startTestDb(); await startServer() })
 after(async () => { await stopServer(); await stopTestDb() })
-beforeEach(async () => { await clearDb(); setSopReader(null) })
+beforeEach(async () => { await clearDb(); setSopReader(null); setSopAnswerer(null) })
 
 const PDF = `data:application/pdf;base64,${Buffer.from('%PDF-1.4 test').toString('base64')}`
+const HINDI_PDF = `data:application/pdf;base64,${Buffer.from('%PDF-1.4 hindi').toString('base64')}`
 
 async function arrange() {
   const master = await makeMaster(), buyer = await makeBuyer(), other = await makeBuyer()
@@ -71,12 +73,51 @@ describe("a customer's SOP", () => {
     assert.equal((await as(master).get(`/api/sops/text?buyerId=${buyer._id}`)).status, 404)
   })
 
+  test('a Hindi copy opens beside the English one, and goes when the English is replaced', async () => {
+    const { master, buyer, mfr, coord } = await arrange()
+    assert.equal((await as(master).post(`/api/sops/${buyer._id}`, { lang: 'hi', dataUrl: HINDI_PDF })).status, 400, 'the English SOP comes first')
+    assert.equal((await as(master).post(`/api/sops/${buyer._id}`, { name: 'SOP v7', dataUrl: PDF, text: 'Stage 4' })).status, 200)
+    assert.equal((await as(mfr).post(`/api/sops/${buyer._id}`, { lang: 'hi', dataUrl: HINDI_PDF })).status, 403, 'only Tradio saves it')
+    const hi = await as(master).post(`/api/sops/${buyer._id}`, { lang: 'hi', fileName: 'sop-hindi.pdf', dataUrl: HINDI_PDF })
+    assert.deepEqual([hi.status, hi.body.name, hi.body.hasHindi], [200, 'SOP v7', true], JSON.stringify(hi.body))
+
+    for (const who of [master, mfr, coord, buyer]) {
+      assert.equal((await as(who).get('/api/sops?orderId=SOP-001')).body.hasHindi, true)
+      assert.equal((await as(who).get('/api/sops/file?orderId=SOP-001&lang=hi')).body.dataUrl, HINDI_PDF)
+      assert.equal((await as(who).get('/api/sops/file?orderId=SOP-001')).body.dataUrl, PDF, 'English unless Hindi is asked for')
+    }
+    const again = await as(master).post(`/api/sops/${buyer._id}`, { name: 'SOP v8', dataUrl: PDF, text: 'Stage 4' })
+    assert.deepEqual([again.body.hasHindi, again.body.hindiRemoved], [false, true])
+    assert.equal(await CustomerSopHindi.countDocuments({}), 0)
+    assert.equal((await as(mfr).get('/api/sops/file?orderId=SOP-001&lang=hi')).status, 404)
+  })
+
+  test('Ask the SOP answers the factory and its coordinator from the words; never the customer or an outsider', async () => {
+    const { master, buyer, mfr, outsider, coord, farCoord } = await arrange()
+    const asked = []
+    setSopAnswerer(async q => { asked.push(q); return `answer in ${q.lang}` })
+    assert.equal((await as(coord).post('/api/sops/ask', { orderId: 'SOP-001', question: 'How many PP samples?' })).status, 404, 'no SOP saved yet')
+    assert.equal((await as(master).post(`/api/sops/${buyer._id}`, { name: 'SOP', dataUrl: PDF, text: 'Stage 4 - PP Sample: 2 PP samples' })).status, 200)
+
+    const r = await as(coord).post('/api/sops/ask', { orderId: 'SOP-001', question: 'कितने PP sample?', lang: 'hi' })
+    assert.deepEqual([r.status, r.body.answer], [200, 'answer in hi'], JSON.stringify(r.body))
+    assert.match(asked[0].text, /2 PP samples/)
+    assert.equal(asked[0].question, 'कितने PP sample?')
+    assert.equal((await as(mfr).post('/api/sops/ask', { orderId: 'SOP-001', question: 'PP?', lang: 'xx' })).body.answer, 'answer in en')
+    assert.equal((await as(master).post('/api/sops/ask', { orderId: 'SOP-001', question: 'PP?' })).status, 200)
+    for (const who of [buyer, outsider, farCoord]) assert.equal((await as(who).post('/api/sops/ask', { orderId: 'SOP-001', question: 'PP?' })).status, 403)
+    assert.equal((await as(coord).post('/api/sops/ask', { orderId: 'SOP-001', question: '  ' })).status, 400)
+    setSopAnswerer(async () => { throw new Error('down') })
+    assert.equal((await as(coord).post('/api/sops/ask', { orderId: 'SOP-001', question: 'PP?' })).status, 502)
+  })
+
   test('Kriyaa is offered the SOP for Tradio and a factory, never a customer; the coordinator gate lets the file through', async () => {
     const has = role => toolsFor({ role }).some(t => t.name === 'get_customer_sop')
     assert.deepEqual([has('admin'), has('manufacturer'), has('buyer')], [true, true, false])
     assert.equal(coordinatorMay('GET', '/api/sops?orderId=X'), true)
     assert.equal(coordinatorMay('GET', '/api/sops/file?orderId=X'), true)
     assert.equal(coordinatorMay('GET', '/api/sops/text?orderId=X'), false)
+    assert.equal(coordinatorMay('POST', '/api/sops/ask'), true)
     assert.equal(coordinatorMay('POST', '/api/sops/abc'), false)
   })
 })

@@ -221,7 +221,8 @@ export const assistantApi = {
 // customer) or by customer; Tradio admins save it.
 export const sopsApi = {
   get: orderId => api.get('/sops', { params: { orderId } }),
-  file: orderId => api.get('/sops/file', { params: { orderId }, timeout: 60000 }),
+  file: (orderId, lang = 'en') => api.get('/sops/file', { params: { orderId, ...(lang === 'hi' ? { lang } : {}) }, timeout: 60000 }),
+  ask: (orderId, question, lang) => api.post('/sops/ask', { orderId, question, lang }, { timeout: 90000 }),
   save: (buyerId, body) => api.post(`/sops/${buyerId}`, body, { timeout: 120000 }),
 }
 

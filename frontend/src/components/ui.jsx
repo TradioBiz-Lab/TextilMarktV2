@@ -772,7 +772,8 @@ const READABLE_DOC_TYPE = { test_report: 'Test report', lab_dip: 'Lab dip', meas
  * spreadsheets, sound), for places that open a known document with one tap. `download` false leaves the Download
  * button out, for a reader who only needs to look at it (the coordinator on the factory floor).
  */
-export function DocViewer({ doc, onGetData, onClose, download = true }) {
+// `extra`: controls shown in the header beside Download (the SOP's English / Hindi switch).
+export function DocViewer({ doc, onGetData, onClose, download = true, extra = null }) {
   const [blob, setBlob] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -813,7 +814,8 @@ export function DocViewer({ doc, onGetData, onClose, download = true }) {
       onClick={e => e.target === e.currentTarget && onClose()}>
       <div style={{ minHeight: 52, background: '#0f172a', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 12px 0 16px', flexShrink: 0, gap: 12 }}>
         <span style={{ fontSize: 14, fontWeight: 600, color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.name}</span>
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0, alignItems: 'center' }}>
+          {extra}
           {download && blob && (
             <button onClick={save} style={{ background: '#1e293b', border: '1px solid #334155', color: '#e2e8f0', borderRadius: 7, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Download size={14} /> Download
