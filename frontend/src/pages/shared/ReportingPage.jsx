@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { useNavState } from '../../navState.js'
-import { CalendarClock, AlertTriangle, Package, Ban, CircleDot, CheckCircle2, Search, BarChart3, Folder, MessageCircle, Calendar, ChevronDown, ChevronRight, Play, Download, ArrowRight, Sparkles } from '../../icons.jsx'
+import { CalendarClock, AlertTriangle, Package, Ban, CircleDot, CheckCircle2, Search, BarChart3, Folder, MessageCircle, Calendar, ChevronDown, ChevronRight, Play, Download, ArrowRight, Sparkles, Clock } from '../../icons.jsx'
 import {
   T, dayNumber, getToday, fmtN, effectiveEta, planProgress, deliveryStatus, splitDue,
   stageStatusOf, stageIsOverdue, isStageDone, inFlightStages, stageProgressLabel, stageVariance, phaseOf, PHASES, PHASE_LABEL, isPreProduction, styleOnHold, fmtDate, dueDates, masterOrderComplete,
@@ -39,6 +39,7 @@ const HEALTH = {
   late:    { label: 'Delayed', bg: '#fee2e2', fg: '#b91c1c' },
   risk:    { label: 'At risk', bg: '#fef3c7', fg: '#b45309' },
   ontrack: { label: 'On track', bg: '#d1fae5', fg: '#047857' },
+  notstarted: { label: 'Yet to start', bg: '#f1f5f9', fg: '#475569' },
   done:    { label: 'Complete', bg: '#e0e7ff', fg: '#4338ca' },
   unassigned: { label: 'Not yet assigned', bg: '#f1f5f9', fg: '#475569' },
 }
@@ -224,7 +225,9 @@ export function ReportingPage({ onOpen, initialMo }) {
       const deliveryDay = !delivery.delivered && due.date ? dayNumber(due.date) : null
       const daysToDelivery = deliveryDay != null ? deliveryDay - todayNum : null
 
+      // A style before production (New Product Development or Pre-Production) has not started yet (Ankit, 11 Dec 2026).
       const health = delivery.delivered ? 'done'
+        : isPreProduction(o) ? 'notstarted'
         : blocked.length ? 'blocked'
         : a.status === 'Delayed' ? 'late'   // the server's rule: an open step or the delivery date has passed
         : (daysToDelivery != null && daysToDelivery <= 7) ? 'risk'
@@ -263,7 +266,7 @@ export function ReportingPage({ onOpen, initialMo }) {
 
   // Counted in styles, never factory splits: a style takes its worst factory's state.
   const stats = useMemo(() => {
-    const rank = { blocked: 0, late: 1, risk: 2, ontrack: 3, done: 4 }
+    const rank = { blocked: 0, late: 1, risk: 2, ontrack: 3, notstarted: 4, done: 5 }
     const worst = new Map()
     for (const r of rows) { const w = worst.get(r.order.id); if (!w || rank[r.health] < rank[w]) worst.set(r.order.id, r.health) }
     const h = [...worst.values()]
@@ -273,6 +276,7 @@ export function ReportingPage({ onOpen, initialMo }) {
       late: h.filter(x => x === 'late').length,
       risk: h.filter(x => x === 'risk').length,
       ontrack: h.filter(x => x === 'ontrack' || x === 'done').length,
+      notstarted: h.filter(x => x === 'notstarted').length,
     }
   }, [rows])
 
@@ -299,7 +303,7 @@ export function ReportingPage({ onOpen, initialMo }) {
     }
     const result = [...map.values()]
     // Worst-first inside a group: blocked, then late, then nearest delivery.
-    const rank = { blocked: 0, late: 1, risk: 2, ontrack: 3, done: 4 }
+    const rank = { blocked: 0, late: 1, risk: 2, ontrack: 3, notstarted: 4, done: 5 }
     for (const g of result) {
       g.rows.sort((a, b) => (rank[a.health] - rank[b.health])
         || ((a.daysToDelivery ?? 9e9) - (b.daysToDelivery ?? 9e9)))
@@ -358,12 +362,13 @@ export function ReportingPage({ onOpen, initialMo }) {
         )}
       />
 
-      <div style={{ gap: 12, marginBottom: 14 }} className="grid-responsive-5">
+      <div style={{ gap: 12, marginBottom: 14 }} className="grid-responsive-6">
         <StatCard icon={<Package size={19} color={T.primary} />} label="Live styles" value={stats.orders} color={T.primary} />
         <StatCard icon={<Ban size={19} color={T.danger} />} label="Blocked" value={stats.blocked} color={T.danger} />
         <StatCard icon={<CircleDot size={19} color={T.danger} />} label="Delayed" value={stats.late} color={T.danger} />
         <StatCard icon={<AlertTriangle size={19} color={T.warning} />} label="At risk" value={stats.risk} color={T.warning} />
         <StatCard icon={<CheckCircle2 size={19} color={T.success} />} label="On track" value={stats.ontrack} color={T.success} />
+        <StatCard icon={<Clock size={19} color={T.textMuted} />} label="Yet to start" value={stats.notstarted} color={T.textMuted} />
       </div>
 
       <FlexRow gap={8} style={{ marginBottom: 14, flexWrap: 'wrap' }}>

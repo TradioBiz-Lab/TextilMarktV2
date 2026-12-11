@@ -268,6 +268,8 @@ export function rowCallout(r) {
     return `Delivered${when}${due}.${qty}${open > 0 ? ` ${plural(open, 'step')} left open in the plan.` : ''}`
   }
 
+  if (health === 'notstarted') return `Yet to start: in ${order.phase === 'replen' ? 'pre-production' : 'new product development'}${doneCount ? `, ${doneCount} of ${plural(total, 'step')} done` : ''}.`
+
   if (health === 'blocked') {
     const s = blocked[0].stage
     const why = s.blockedReason ? `: ${s.blockedReason}` : ''

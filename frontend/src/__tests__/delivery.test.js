@@ -157,3 +157,12 @@ describe('replen is a phase before production, like development', () => {
     expect(deliveryStatus({ phase: 'replen', delivery: null }, { stages: steps }).delivered).toBe(false)
   })
 })
+
+describe('rowCallout for a style in new product development', () => {
+  test('says it is yet to start, with how far development has got', () => {
+    const row = doneCount => ({ order: { id: 'X', phase: 'development' }, stages: [{}, {}, {}], live: [], blocked: [], late: [], working: [], upcoming: null, health: 'notstarted', doneCount, daysToDelivery: null })
+    expect(rowCallout(row(0))).toBe('Yet to start: in new product development.')
+    expect(rowCallout(row(1))).toBe('Yet to start: in new product development, 1 of 3 steps done.')
+    expect(rowCallout({ ...row(0), order: { id: 'Y', phase: 'replen' } })).toBe('Yet to start: in pre-production.')
+  })
+})
