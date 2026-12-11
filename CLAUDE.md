@@ -363,6 +363,9 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
 
 ## Conventions / gotchas for future work
 - `category` on Order is free-text (not enum) — don't add enum validation back.
+- **The page reloads once if its stylesheet is missing** (`frontend/src/styleGuard.js`, 11 Dec 2026): a page opened while
+  a release is going up can get the new script but no stylesheet (Slate removes the old build's files). index.css sets
+  `--tm-styles` on `:root`; keep that line, the guard reads it. At most one reload a minute.
 - **Kriyaa's replies are plain text.** The model is told not to use markdown but sometimes does, so `/api/assistant/chat` and Ask the SOP pass the reply through `plainText` (`lib/plainText.js`).
 - **Email to customers and factories is escalations only** (plus the account emails they need to get in: account
   created, password reset, the self-service reset link). Everything else they hear about is an in-app notification.

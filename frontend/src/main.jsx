@@ -5,6 +5,9 @@ import ReactDOM from 'react-dom/client'
 import '@fontsource-variable/inter/opsz.css'
 import App from './App.jsx'
 import './index.css'
+import { guardStyles } from './styleGuard.js'
+
+guardStyles()
 
 class ErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { hasError: false } }
