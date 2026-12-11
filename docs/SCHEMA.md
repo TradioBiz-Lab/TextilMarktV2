@@ -676,6 +676,8 @@ deleted.
                                  was written during a "view as" session (byUser is then the
                                  viewed user). Stamped automatically by a model hook from the
                                  request context; detail also gets "[done by NAME using view as]"
+  fromScript Boolean            default false — written by a one-off script that changed the
+                                 database directly; kept, but not listed by GET /api/audit
   createdAt Date                auto
   updatedAt Date                auto
 }

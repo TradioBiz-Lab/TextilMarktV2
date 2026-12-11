@@ -237,7 +237,9 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
   cross-user notifications inside the order, document and assignment routes (buyer, plus all
   admins when a manufacturer is the one acting; never the actor). The browser never creates
   notifications or audit entries, so a new mutating route should call `notify` / `AuditLog.create`
-  itself. The Audit Log page re-reads on open and loads older entries on demand.
+  itself. The Audit Log page re-reads on open and loads older entries on demand. A change made by a one-off script
+  straight in the database writes its entry with `fromScript: true`: kept as the record, never listed on the Audit Log
+  page (Ankit, 11 Dec 2026).
 - **Async route errors reach the error handler.** `middleware/asyncErrors.js` patches Express 4
   so a rejected async handler calls `next(err)` instead of hanging the request.
 - **CORS preflight workaround.** `frontend/src/api.js` sends all requests as

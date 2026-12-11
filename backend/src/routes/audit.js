@@ -5,14 +5,16 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js'
 const router = Router()
 
 // GET /api/audit  (admin only)
-// Supports ?limit=N&skip=N for pagination (default: most recent 200)
+// Supports ?limit=N&skip=N for pagination (default: most recent 200). Entries written by a one-off script (`fromScript`)
+// stay in the database but are not listed.
+const SHOWN = { fromScript: { $ne: true } }
 router.get('/', requireAuth, requireAdmin, async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.query.limit) || 200, 500)
     const skip  = Math.max(parseInt(req.query.skip)  || 0,   0)
     const [logs, total] = await Promise.all([
-      AuditLog.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
-      AuditLog.countDocuments(),
+      AuditLog.find(SHOWN).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      AuditLog.countDocuments(SHOWN),
     ])
     res.json({
       total, limit, skip,

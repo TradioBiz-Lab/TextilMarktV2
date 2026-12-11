@@ -8,6 +8,9 @@ const auditLogSchema = new mongoose.Schema({
   // Set when the action was taken by a master admin using "view as": `byUser` is the person being
   // viewed as (whose permissions applied), this is who actually did it.
   viewAsBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  // A change Tradio made by a one-off script, straight in the database (Ankit, 11 Dec 2026): kept as the record, but not
+  // shown on the Audit Log page.
+  fromScript: { type: Boolean, default: false },
 }, { timestamps: true })
 
 // Every route writes audit entries as `byUser: req.user.id`, which during view-as is the viewed
