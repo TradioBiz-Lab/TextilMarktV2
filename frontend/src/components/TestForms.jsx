@@ -69,7 +69,7 @@ export function TestForms({ order }) {
     <div style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <span style={{ fontSize: 11, fontWeight: 800, color: T.textMuted, textTransform: 'uppercase', letterSpacing: '0.07em' }}>Blank forms</span>
-        <span style={{ fontSize: 11, color: T.textMuted }}>for every {order.buyerCompany || 'customer'} style</span>
+        {mayEdit && <span style={{ fontSize: 11, color: T.textMuted }}>for every {order.buyerCompany || 'customer'} style</span>}
         <div style={{ flex: 1, height: 1, background: T.border }} />
       </div>
       {!forms.length && <div style={{ fontSize: 12, color: T.textMuted, padding: '2px 2px 6px' }}>No blank forms yet. Add the lab's FPT / GPT form so the factory can download it here.</div>}
@@ -79,7 +79,8 @@ export function TestForms({ order }) {
             <FileText size={16} color={T.primary} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</div>
-              <div style={{ fontSize: 11, color: T.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.fileName}{f.fileSize ? ` · ${sizeOf(f.fileSize)}` : ''}</div>
+              {/* Only the name for the factory and the customer: the least to read (Ankit, 11 Dec 2026). */}
+              {mayEdit && <div style={{ fontSize: 11, color: T.textMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.fileName}{f.fileSize ? ` · ${sizeOf(f.fileSize)}` : ''}</div>}
             </div>
             <Btn size="sm" variant="secondary" icon={<Download size={12} />} disabled={busy === f.id} onClick={() => download(f)}>{busy === f.id ? 'Preparing…' : 'Download'}</Btn>
             {mayEdit && <Btn size="sm" variant="ghost" icon={<Trash2 size={12} />} disabled={busy === f.id} onClick={() => remove(f)}>Remove</Btn>}
