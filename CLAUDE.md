@@ -183,6 +183,10 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
   makes one there); approval creates the styles with `createRows` / `createReplenFrom` / `validateAndCreateOrder`, the same
   code Tradio's own paths use, re-checks a sheet first, and moves the request's files onto the new styles. The full Create Style form and
   master orders stay with Tradio.
+- **Blank test forms.** A customer's blank FPT / GPT forms and testing protocols (`TestForm`, `routes/testForms.js`, Ankit
+  11 Dec 2026) are kept once per customer and listed under "Blank forms" at the top of every one of its styles' Test Reports
+  folder (`components/TestForms.jsx`), to download. Readers are the SOP's (`maySee` in routes/sops.js); Tradio's admins add
+  and remove them there. Excel, Word or PDF, through the file store.
 - **Size breakup.** A style's pieces per colour and size (`Order.sizeBreakup`, rules in `lib/sizeBreakup.js`, the grid and
   its editor in `components/SizeBreakup.jsx`, pure helpers in `frontend/src/sizeBreakup.js`). Sizes are typed per style, so
   there is no fixed list. Tradio sets it on any style and a customer on its own (`POST /api/orders/:id/size-breakup`,

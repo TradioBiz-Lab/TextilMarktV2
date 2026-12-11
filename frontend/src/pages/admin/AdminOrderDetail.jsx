@@ -11,6 +11,7 @@ import {
 import { PlanStarter } from '../../components/PlanStarter.jsx'
 import { PriorPlan } from '../../components/PriorPlan.jsx'
 import { SopLink } from '../../components/SopLink.jsx'
+import { TestForms } from '../../components/TestForms.jsx'
 import { planTemplatesApi } from '../../api.js'
 import { PromoteModal } from '../../components/PromoteModal.jsx'
 import { StyleGallery } from '../../components/StyleGallery.jsx'
@@ -1076,6 +1077,8 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                     <div style={{ padding: 12, borderTop: `1px solid ${T.border}` }}>
                       {/* The checklist the coordinator ticks at the factory lives in this folder, above any BOM file. */}
                       {item.key === 'bom' && <BomSection order={order} inFolder styleFrom={bomFrom} styleFromName={bomFrom ? runName(bomFrom.id) : ''} />}
+                      {/* The customer's blank FPT / GPT forms, to download, above this style's own reports. */}
+                      {item.key === 'test_report' && <TestForms order={order} />}
                       {item.key === 'image' ? (
                         // Every product photo, its colourway, and the upload (the gallery shows exactly these).
                         <ProductPhotos order={order} canEdit={item.canUpload} />

@@ -219,6 +219,14 @@ export const assistantApi = {
 // The quality module: a garment measured against the style's measurement sheet.
 // A customer's SOP: one PDF per customer that says how its orders are made. Asked for by style (the server finds the
 // customer) or by customer; Tradio admins save it.
+// A customer's blank test forms (FPT / GPT requisition forms, protocols), listed in a style's Test Reports folder.
+export const testFormsApi = {
+  list: orderId => api.get('/test-forms', { params: { orderId } }),
+  file: id => api.get(`/test-forms/${id}/file`, { timeout: 60000 }),
+  add: body => api.post('/test-forms', body, { timeout: 120000 }),
+  remove: id => api.post(`/test-forms/${id}/delete`),
+}
+
 export const sopsApi = {
   get: orderId => api.get('/sops', { params: { orderId } }),
   file: (orderId, lang = 'en') => api.get('/sops/file', { params: { orderId, ...(lang === 'hi' ? { lang } : {}) }, timeout: 60000 }),

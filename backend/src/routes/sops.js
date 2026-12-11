@@ -63,7 +63,7 @@ export function setSopReader(fn) { reader = fn }
 const canRead = () => !!reader || (!!process.env.ANTHROPIC_API_KEY && process.env.NODE_ENV !== 'test')
 
 // `words`: the /text route (Kriyaa's), which a customer is not given.
-async function maySee(user, buyerId, { words = false } = {}) {
+export async function maySee(user, buyerId, { words = false } = {}) {
   if (user.role === 'admin') return true
   if (user.role === 'buyer') return !words && String(user.id) === String(buyerId)
   const factories = user.role === 'manufacturer' ? [user.id] : user.role === COORDINATOR_ROLE ? (user.factoryIds || []) : []

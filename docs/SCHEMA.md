@@ -1103,6 +1103,24 @@ through the ordinary stage routes. Never deleted.
 
 ---
 
+## 17. `testforms` (a customer's blank test forms)
+
+A customer's blank forms for testing: the lab's FPT / GPT requisition form, testing protocols. Kept once per customer and
+listed at the top of the Test Reports (FPT/GPT) folder of every one of its styles, to download. Seen by whoever may open the
+customer's SOP (Tradio, the factories making its styles, their coordinators, the customer); Tradio's admins add and remove
+them (`routes/testForms.js`, `/api/test-forms`).
+
+| Field | Type | Notes |
+|---|---|---|
+| `buyerId` | ObjectId -> users | The customer. Indexed. |
+| `name` | String | Shown name; the file name without its extension when none is given. |
+| `fileName` | String | Excel, Word or PDF (`.xlsx .xls .docx .doc .pdf`); the type is taken from the name. |
+| `mimeType` | String | Set by the server from the extension. |
+| `fileSize` | Number | Bytes, 8 MB at most. |
+| `dataUrl` / `storage` | String / `{ driver, bucket, key }` | The file, in the database or the file store (`lib/fileStore.js`, Stratus on Live). |
+| `uploadedBy`, `uploadedByName` | ObjectId, String | Who added it. |
+| `createdAt`, `updatedAt` | Date | Timestamps. |
+
 ## Relationships Diagram
 
 ```

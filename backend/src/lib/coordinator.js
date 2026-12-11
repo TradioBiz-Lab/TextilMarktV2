@@ -31,6 +31,8 @@ export const COORDINATOR_ALLOWED = [
   ['GET', /^\/api\/measurements(\/spec)?$/],
   // The customer's SOP for a style made at one of his factories (routes/sops.js checks which).
   ['GET', /^\/api\/sops(\/file)?$/],
+  // The customer's blank test forms, for a style made at one of his factories (routes/testForms.js checks which).
+  ['GET', /^\/api\/test-forms(\/[a-f0-9]{24}\/file)?$/],
   // Ask the SOP: he has no Kriyaa, so this one question-and-answer route is his way to ask it.
   ['POST', /^\/api\/sops\/ask$/],
   ['POST', /^\/api\/measurements(\/read|\/read-photo|\/draft)?$/],
