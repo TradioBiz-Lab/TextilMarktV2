@@ -79,7 +79,7 @@ export function Shell({ view, setView, children, onOpenOrder }) {
   const nav = !user ? [] : isCoord ? [{ id: 'factories', icon: Factory, label: t('factories_title', lang) }] : [
     { id: 'dashboard', icon: Home, label: 'Dashboard' },
     ...(isCustomer ? [reportsTab] : []),
-    { id: 'action_items', icon: ListChecks, label: 'Action Items' },
+    ...(capsFor(user).seeActionItems ? [{ id: 'action_items', icon: ListChecks, label: 'Action Items' }] : []),
     { id: 'kriyaa', icon: Bot, label: 'Kriyaa' },
     { id: 'orders', icon: Package, label: isCustomer ? 'Order TnA' : 'Orders' },
     ...(capsFor(user).seeReviewQueue ? [{ id: 'review', icon: Inbox, label: 'Review Queue' }] : []),

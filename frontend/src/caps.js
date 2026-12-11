@@ -27,6 +27,8 @@ export function capsFor(user) {
     editPlan: isAdmin, overrideStage: isMaster,
     // A factory moves the revised end date of a step on its own split; nothing else in the plan (Ankit, 11 Dec 2026).
     editRevisedEnd: isAdmin || isMfr,
+    // A factory has no Action Items tab for now: its pending steps on styles in production are on its dashboard (Ankit, 11 Dec 2026).
+    seeActionItems: !isMfr,
     // Shipping the daily work
     manageMaterials: isAdmin || isMfr, manageChecklist: isAdmin || isMfr,
     uploadStageEvidence: isAdmin || isMfr,

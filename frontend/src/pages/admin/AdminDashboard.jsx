@@ -103,7 +103,10 @@ export function AdminDashboard({ onNavigate, onOpen }) {
   // Orders by Status lists every style, so styles in New Product Development and Replen show here too (the tiles above count them).
   const ordersByMO = buildOrdersByMasterOrder(allOrders, masterOrders)
 
-  const myOpenItems = (actionItems || []).filter(a => a.status === 'open' && String(a.assigneeId) === String(currentUser?.id)).map(a => ({ ...a, _kind: 'item' }))
+  // A factory gets only what is pending on its styles in production (Ankit, 11 Dec 2026); it has no Action Items tab.
+  const productionIds = new Set(orders.map(o => o.id))
+  const forViewer = o => !caps.isMfr || productionIds.has(o?.id ?? o)
+  const myOpenItems = (actionItems || []).filter(a => a.status === 'open' && String(a.assigneeId) === String(currentUser?.id) && (!caps.isMfr || (a.orderId && forViewer(a.orderId)))).map(a => ({ ...a, _kind: 'item' }))
   const todayNum = dayNumber(getToday())
 
   // TNA stages the logged-in admin is responsible for — one per assignment, its
@@ -112,7 +115,7 @@ export function AdminDashboard({ onNavigate, onOpen }) {
   // widget (see ActionItemsCenter.jsx for the matching read-only view).
   // The same rule as the Action Items page: every step in play (open within 3 days of its dates, overdue, in progress
   // or blocked) on a split that is not delivered or on hold. Steps run in parallel, so not only the first open one.
-  const myPendingStages = allOrders.flatMap(o => (o.assignments || [])
+  const myPendingStages = allOrders.filter(forViewer).flatMap(o => (o.assignments || [])
     .filter(asgn => asgn.status !== 'Delivered' && asgn.status !== 'On Hold')
     .flatMap((asgn, ai) => inFlightStages(asgn, { windowDays: 3, includeOverdue: true }).map(({ stage, index }) => ({ s: stage, o, asgn, ai, si: index }))))
     .filter(({ s }) => s.responsibleId && String(s.responsibleId) === String(currentUser?.id))
@@ -317,7 +320,7 @@ export function AdminDashboard({ onNavigate, onOpen }) {
             <Target size={15} /> My Action Items
             <span style={{ fontSize: 11, fontWeight: 700, color: T.textMuted, background: '#f1f5f9', border: `1px solid ${T.border}`, borderRadius: 10, padding: '2px 9px' }}>{combinedOpen.length}</span>
           </span>
-          <Btn size="sm" variant="secondary" onClick={e => { e.stopPropagation(); onNavigate && onNavigate('action_items') }} icon={<ArrowRight size={13} />}>Open Action Items</Btn>
+          {caps.seeActionItems && <Btn size="sm" variant="secondary" onClick={e => { e.stopPropagation(); onNavigate && onNavigate('action_items') }} icon={<ArrowRight size={13} />}>Open Action Items</Btn>}
         </FlexRow>
         {!openSections.actions ? null : combinedOpen.length === 0 ? (
           <EmptyState icon={<Check size={26} color={T.success} strokeWidth={2.5} />} compact title="All caught up" desc="No open action items assigned to you" />
@@ -332,7 +335,7 @@ export function AdminDashboard({ onNavigate, onOpen }) {
               {topActionItems.map(item => {
                 const overdue = item.eta && dayNumber(item.eta) - todayNum < 0
                 return (
-                  <div key={item.id} onClick={() => item._kind === 'stage' ? (onOpen && onOpen(item.orderId)) : (onNavigate && onNavigate('action_items'))}
+                  <div key={item.id} onClick={() => item._kind === 'stage' || !caps.seeActionItems ? (onOpen && onOpen(item.orderId)) : (onNavigate && onNavigate('action_items'))}
                     style={{ border: `1px solid ${overdue ? T.dangerBorder : T.border}`, borderRadius: 8, padding: '8px 12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, background: overdue ? T.dangerBg : '#fafbfc' }}>
                     {item._kind === 'stage' && <span style={{ fontSize: 9, fontWeight: 800, color: T.primaryDark, background: T.primaryLight, padding: '1px 6px', borderRadius: 4 }}>TNA</span>}
                     <span style={{ fontSize: 12, fontWeight: 600, color: T.text, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</span>

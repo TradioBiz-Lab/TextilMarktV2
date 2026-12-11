@@ -220,7 +220,7 @@ function Inner() {
     // Action Items and the daily update are one page now — the same job, split
     // across two screens. Shared by all three roles; it scopes rows to what the
     // viewer may act on, and the server enforces the same boundary.
-    if (view === 'action_items' || view === 'daily') return <ActionItemsPage onOpen={openOrder} onNavigate={navTo} />
+    if ((view === 'action_items' || view === 'daily') && capsFor(user).seeActionItems) return <ActionItemsPage onOpen={openOrder} onNavigate={navTo} />
 
     // One set of screens for every role. Each reads only what the server returns for the
     // signed-in user, and hides the controls that role cannot use (see caps.js).
