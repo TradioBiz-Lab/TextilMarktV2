@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo, u
 import { authApi, ordersApi, documentsApi, usersApi, notificationsApi, auditApi, ribbonsApi, masterOrdersApi, actionItemsApi, partnerDirectoryApi, visitsApi, fieldUpdatesApi, setStoredToken, setAuthToken } from './api.js'
 import { getPosition } from './geolocate.js'
 import { emptyQuery } from './partners.js'
-import { isExpiringSoon, isExpired, dayNumber, getToday } from './constants.js'
+import { isExpiringSoon, isExpired, dayNumber, getToday, isPreProduction } from './constants.js'
 
 // "Past the delivery date" on the same India-time day boundary as the rest of the app. Comparing
 // the date to `new Date()` treats the delivery day as over at 05:30 IST (UTC midnight), so the late
@@ -281,8 +281,9 @@ export function AppProvider({ children }) {
 
     if (currentUser.role === 'manufacturer') {
       const uid = String(currentUser.id)
-      // Late orders (past delivery, not delivered)
-      const myOrders = orders.filter(o => (o.assignments || []).some(a => String(a.mid) === uid))
+      // Late orders (past delivery, not delivered), in production only: New Product Development and Pre-Production
+      // styles are not counted for a factory (Ankit, 11 Dec 2026), the same as its Late tile.
+      const myOrders = orders.filter(o => !isPreProduction(o) && (o.assignments || []).some(a => String(a.mid) === uid))
       const late = myOrders.filter(o => {
         const mine = (o.assignments || []).find(a => String(a.mid) === uid)
         return mine && isPastDelivery(o.delivery) && mine.status !== 'Delivered'

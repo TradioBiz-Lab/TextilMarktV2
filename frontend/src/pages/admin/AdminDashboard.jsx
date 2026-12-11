@@ -98,7 +98,8 @@ export function AdminDashboard({ onNavigate, onOpen }) {
   const delayed = orders.filter(o => ['Delayed', 'On Hold'].includes(styleStatus(o)))
   const expDocs = docs.filter(d => d.isActive !== false && (isExpiringSoon(d.expiryDate) || isExpired(d.expiryDate)))
   const prod = productionMetrics(orders)
-  const lateStyles = allOrders.filter(o => styleStatus(o) === 'Delayed').length
+  // A factory's Late count is its styles in production only: New Product Development and Pre-Production are not counted (Ankit, 11 Dec 2026).
+  const lateStyles = (caps.isMfr ? orders : allOrders).filter(o => styleStatus(o) === 'Delayed').length
   // Orders by Status lists every style, so styles in New Product Development and Replen show here too (the tiles above count them).
   const ordersByMO = buildOrdersByMasterOrder(allOrders, masterOrders)
 
