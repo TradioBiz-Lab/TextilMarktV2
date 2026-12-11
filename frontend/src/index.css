@@ -304,10 +304,69 @@ table { border-collapse: collapse; width: 100%; }
   .global-search:focus-within { position: absolute !important; left: 12px; right: 12px; top: 9px; max-width: none !important; margin: 0 !important; z-index: 500; }
 }
 
+/* Narrow Android phones (about 360px): the closed search box is only as wide as its magnifier, so it no longer runs
+   into the bell; tapped, it spans the bar as above. */
+@media (max-width: 400px) {
+  .global-search { min-width: 40px !important; }
+  .global-search:not(:focus-within) input { padding-left: 30px !important; padding-right: 4px !important; }
+  .global-search:not(:focus-within) .gs-clear { display: none !important; }
+  .global-search:not(:focus-within) input::placeholder { color: transparent; }
+  .global-search:focus-within .gs-clear { min-width: 32px; min-height: 32px; align-items: center; justify-content: center; right: 4px !important; }
+}
+
+/* Phones: an iPhone zooms the page in when a text box under 16px is tapped, and buttons under about 36px are
+   hard to hit with a thumb. Inputs and buttons set their sizes inline, hence !important. */
+@media (max-width: 640px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]), select, textarea {
+    font-size: 16px !important;
+  }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]), select {
+    min-height: 40px;
+  }
+  .tm-btn, .tap-target { min-height: 36px; }
+  .tap-target { min-width: 36px; }
+  /* A document card's buttons (View, Download, Edit, Delete) drop to their own line and wrap, never past the card. */
+  .doc-body { flex-wrap: wrap !important; }
+  .doc-actions { flex: 1 1 100% !important; flex-wrap: wrap; padding-left: 0 !important; }
+  /* The PDF viewer's zoom buttons: a page fitted to a phone is too small to read. */
+  .pdf-zoom { display: flex !important; }
+  /* Tab bars share the width so a third tab is not cut off at the edge. */
+  .tm-tab { flex: 1 1 auto; padding: 11px 8px !important; font-size: 12px !important; }
+}
+
+/* Orders page (AdminOrders.jsx) on a phone: a master order's name gets its own line, with season, counts and
+   Details below it; its open grid keeps a narrow step column so a style's column shows beside it. */
+@media (max-width: 640px) {
+  .mo-group-head { flex-wrap: wrap; row-gap: 6px !important; }
+  .mo-group-name { flex: 1 1 calc(100% - 30px); min-width: 0; }
+  .mo-grid { min-width: 0 !important; }
+  .mo-grid-step { min-width: 0 !important; width: 112px; max-width: 112px; white-space: normal !important; padding-left: 10px !important; padding-right: 8px !important; }
+  .mo-grid-col { min-width: 128px !important; }
+}
+
+/* Reports (pages/shared/ReportingPage.jsx) on a phone: each style is a card: the style, then its health and
+   delivery side by side, the AI summary, and the timeline and Dive deeper buttons. Desktop keeps the table. */
+@media (max-width: 640px) {
+  .rep-scroll { overflow-x: visible !important; background: none !important; }
+  .rep-table { min-width: 0 !important; display: block; }
+  .rep-table thead { display: none; }
+  .rep-table tbody { display: block; }
+  .rep-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 12px 10px; }
+  .rep-row > td { padding: 0 !important; min-width: 0 !important; max-width: none !important; }
+  .rep-style { flex: 0 0 100%; }
+  .rep-progress { flex: 1 1 0; order: 1; }
+  .rep-delivery { flex: 0 0 auto; text-align: right; order: 2; }
+  .rep-ai { flex: 0 0 100%; order: 3; }
+  .rep-actions { order: 4; flex: 0 0 100%; display: flex; justify-content: flex-end; align-items: center; }
+}
+
 /* The style page's step table (AdminOrderDetail.jsx) on a phone: each step becomes a card instead of a 1000px row.
    Line one is the number, the step, its state and the arrow; then its progress; then the dates that are set, with
    their names. Desktop keeps the table. The cells set their padding and widths inline, hence !important. */
 @media (max-width: 640px) {
+  /* The style page's tab card and each factory's box inside it pad less, so the step cards get the width. */
+  .tab-panel { padding: 12px 8px !important; }
+  .split-body { padding: 10px 8px !important; }
   .tna-scroll { overflow-x: visible !important; background: none !important; }
   .tna-table { min-width: 0 !important; display: block; }
   .tna-table thead { display: none; }

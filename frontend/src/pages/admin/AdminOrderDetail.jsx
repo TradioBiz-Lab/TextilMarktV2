@@ -1773,7 +1773,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
       {/* ── Tabs ── */}
       <Card pad={false} style={{ marginTop: 16 }}>
         <Tabs tabs={tabs} active={tab} onChange={setTab} />
-        <div style={{ padding: '20px 22px' }}>
+        <div className="tab-panel" style={{ padding: '20px 22px' }}>
 
           {/* ── Production Tab ── */}
           {tab === 'production' && (
@@ -1873,7 +1873,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                     })()}
 
                     {/* Stage timeline */}
-                    <div style={{ padding: '14px 18px' }}>
+                    <div className="split-body" style={{ padding: '14px 18px' }}>
                       {stages.length > 0 && <StageTimeline stages={stages} />}
 
                       {caps.editPlan

@@ -408,7 +408,7 @@ export function QuickStageModal({ orderId, mfrId, stageIndex, onClose, onOpenOrd
                   <FlexRow gap={4}>
                     <input type={draft === 'NA' ? 'text' : 'date'} value={draft} readOnly={draft === 'NA'} aria-label={label}
                       onChange={e => setDraft(e.target.value)} style={{ ...field, color: draft === 'NA' ? T.textLight : T.text }} />
-                    {na && <button type="button" onClick={() => setDraft(draft === 'NA' ? '' : 'NA')}
+                    {na && <button type="button" className="tap-target" onClick={() => setDraft(draft === 'NA' ? '' : 'NA')}
                       style={{ flexShrink: 0, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 10, fontWeight: 700, color: T.primary, padding: '0 2px' }}>{draft === 'NA' ? 'Set date' : 'N/A'}</button>}
                   </FlexRow>
                 ) : (
@@ -508,7 +508,7 @@ export function QuickStageModal({ orderId, mfrId, stageIndex, onClose, onOpenOrd
                   ))}
                 </FlexRow>
               </div>
-              {canProgress && <button
+              {canProgress && <button className="tap-target"
                 onClick={() => setShowPartial(p => !p)}
                 style={{ marginTop: 8, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 11.5, fontWeight: 600, color: T.primary, padding: 0 }}
               >

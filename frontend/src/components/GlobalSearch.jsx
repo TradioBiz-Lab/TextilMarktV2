@@ -67,7 +67,7 @@ export function GlobalSearch({ onOpenOrder, onOpenMo, onOpenPartner }) {
         placeholder={isAdmin ? 'Search customer, master order, style, style ID or factory' : 'Search your styles and orders'} aria-label="Search"
         role="combobox" aria-expanded={open && !!q.trim()} aria-controls="global-search-results"
         style={{ width: '100%', boxSizing: 'border-box', border: `1px solid ${T.border}`, borderRadius: 9, padding: '8px 30px 8px 32px', fontSize: 13, color: T.text, background: '#f8fafc', fontFamily: 'inherit' }} />
-      {q && <button onMouseDown={e => e.preventDefault()} onClick={() => { setQ(''); input.current?.focus() }} aria-label="Clear the search" style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'flex', color: T.textLight }}><X size={14} /></button>}
+      {q && <button className="gs-clear" onMouseDown={e => e.preventDefault()} onClick={() => { setQ(''); input.current?.focus() }} aria-label="Clear the search" style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'flex', color: T.textLight }}><X size={14} /></button>}
 
       {open && q.trim() && (
         <div id="global-search-results" role="listbox" style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, minWidth: 280, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 10, boxShadow: '0 12px 32px rgba(15,23,42,0.16)', padding: 6, zIndex: 400, maxHeight: '70vh', overflowY: 'auto' }}>

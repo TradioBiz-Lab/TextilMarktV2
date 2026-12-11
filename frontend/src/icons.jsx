@@ -67,6 +67,8 @@ import {
   Phone as P_Phone,
   Play as P_Play,
   Plus as P_Plus,
+  MagnifyingGlassPlus as P_MagnifyingGlassPlus,
+  MagnifyingGlassMinus as P_MagnifyingGlassMinus,
   Prohibit as P_Prohibit,
   PauseCircle as P_PauseCircle,
   RadioButton as P_RadioButton,
@@ -235,6 +237,8 @@ export const Pencil = make(P_PencilSimple, 'Pencil')
 export const Phone = make(P_Phone, 'Phone')
 export const Play = make(P_Play, 'Play')
 export const Plus = make(P_Plus, 'Plus')
+export const ZoomIn = make(P_MagnifyingGlassPlus, 'ZoomIn')
+export const ZoomOut = make(P_MagnifyingGlassMinus, 'ZoomOut')
 export const RefreshCw = make(P_ArrowsClockwise, 'RefreshCw')
 export const RotateCw = make(P_ArrowClockwise, 'RotateCw')
 export const Ruler = make(P_Ruler, 'Ruler')

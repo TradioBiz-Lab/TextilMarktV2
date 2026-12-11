@@ -438,17 +438,17 @@ export function AdminOrders({ onOpen, onOpenMo, initialStatus, initialMo, initia
               const isOpen = expandedGroups.has(g.moId)
               return (
                 <div key={g.moId} style={{ border: `1px solid ${T.border}`, borderRadius: 10, overflow: 'hidden' }}>
-                  <FlexRow gap={10} onClick={() => toggleGroup(g.moId)}
+                  <FlexRow gap={10} onClick={() => toggleGroup(g.moId)} className="mo-group-head"
                     style={{ padding: '9px 14px', background: '#f1f5f9', cursor: 'pointer' }}>
                     <span style={{ color: T.textMuted, transform: isOpen ? 'none' : 'rotate(-90deg)', display: 'inline-flex' }}><ChevronDown size={13} /></span>
-                    <span style={{ fontSize: 13, fontWeight: 800, color: T.text, display: 'inline-flex', alignItems: 'center', gap: 5 }}><Folder size={13} /> {groupLabel}</span>
+                    <span className="mo-group-name" style={{ fontSize: 13, fontWeight: 800, color: T.text, display: 'inline-flex', alignItems: 'center', gap: 5 }}><Folder size={13} /> {groupLabel}</span>
                     {g.mo?.season && <span style={{ fontSize: 10, fontWeight: 700, color: '#0369a1', background: '#dbeafe', padding: '1px 7px', borderRadius: 4 }}>{g.mo.season}</span>}
                     <span style={{ fontSize: 11, color: T.textMuted, marginLeft: 'auto' }}>{(n => `${n} style${n !== 1 ? 's' : ''}`)(new Set(entries.map(e => e.order.id)).size)} · {spine.length} steps</span>
                     {held > 0 && (
                       <span title="Styles on hold are not shown in the TNA. Open Details to see them." style={{ fontSize: 10, fontWeight: 800, color: '#475569', background: '#e2e8f0', padding: '1px 8px', borderRadius: 999, whiteSpace: 'nowrap' }}>{held} on hold</span>
                     )}
                     {g.mo && onOpenMo && (
-                      <button onClick={e => { e.stopPropagation(); onOpenMo(g.moId) }} title="Open the master order page" aria-label={`Open master order ${groupLabel}`}
+                      <button className="tap-target" onClick={e => { e.stopPropagation(); onOpenMo(g.moId) }} title="Open the master order page" aria-label={`Open master order ${groupLabel}`}
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 9px', fontSize: 11, fontWeight: 700, borderRadius: 6, border: `1px solid ${T.primaryDeep}`, background: T.surface, color: T.primaryDeep, cursor: 'pointer', fontFamily: 'inherit' }}>
                         Details <ArrowRight size={11} />
                       </button>
@@ -460,16 +460,16 @@ export function AdminOrders({ onOpen, onOpenMo, initialStatus, initialMo, initia
                   )}
                   {isOpen && entries.length > 0 && (
                     <div className="table-scroll">
-                      <table style={{ borderCollapse: 'collapse', minWidth: 340 + entries.length * 150 }}>
+                      <table className="mo-grid" style={{ borderCollapse: 'collapse', minWidth: 340 + entries.length * 150 }}>
                         <thead>
                           <tr style={{ background: '#f8fafc' }}>
-                            <th style={{ padding: '9px 14px', textAlign: 'left', fontSize: 10, fontWeight: 800, color: T.textMuted, textTransform: 'uppercase', letterSpacing: '0.07em', position: 'sticky', left: 0, zIndex: 2, background: '#f8fafc', minWidth: 220 }}>
+                            <th style={{ padding: '9px 14px', textAlign: 'left', fontSize: 10, fontWeight: 800, color: T.textMuted, textTransform: 'uppercase', letterSpacing: '0.07em', position: 'sticky', left: 0, zIndex: 2, background: '#f8fafc', minWidth: 220 }} className="mo-grid-step">
                               Step
                             </th>
                             {entries.map(({ order, asgn }) => (
                               <th key={`${order.id}-${asgn?.mid ?? 'unassigned'}`} onClick={() => onOpen(order.id, asgn?.mid)} role="button" tabIndex={0} onKeyDown={activateOnKey(() => onOpen(order.id, asgn?.mid))}
                                 title={`${order.product} - ${order.id}${asgn ? '' : ' (no manufacturer assigned yet)'}`}
-                                style={{ padding: '9px 10px', textAlign: 'left', minWidth: 150, cursor: 'pointer', borderLeft: `1px solid ${T.border}` }}>
+                                className="mo-grid-col" style={{ padding: '9px 10px', textAlign: 'left', minWidth: 150, cursor: 'pointer', borderLeft: `1px solid ${T.border}` }}>
                                 <FlexRow gap={6}>
                                   <ProductThumb order={order} size="sm" />
                                   <div style={{ minWidth: 0 }}>
@@ -490,7 +490,7 @@ export function AdminOrders({ onOpen, onOpenMo, initialStatus, initialMo, initia
                             const key = step.toLowerCase()
                             return (
                               <tr key={step} style={{ borderTop: `1px solid ${T.border}` }}>
-                                <td style={{ padding: '7px 14px', fontSize: 12, fontWeight: 600, color: T.text, position: 'sticky', left: 0, zIndex: 1, background: T.surface, whiteSpace: 'nowrap' }}>
+                                <td className="mo-grid-step" style={{ padding: '7px 14px', fontSize: 12, fontWeight: 600, color: T.text, position: 'sticky', left: 0, zIndex: 1, background: T.surface, whiteSpace: 'nowrap' }}>
                                   <span style={{ color: T.textLight, fontSize: 10, marginRight: 6 }}>{ri + 1}</span>{step}
                                 </td>
                                 {entries.map(({ order, asgn }) => {

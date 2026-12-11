@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback, createContext, useContext, isValidElement, cloneElement, useId } from 'react'
-import { Folder, Link2, Package, Factory, Eye, Download, FileText, StickyNote, AlertTriangle, CheckCircle2, Info, X, Image as ImageIcon, Paperclip, Upload, ChevronLeft, ChevronRight, Crown, Check, Pencil, Trash2, Lock } from '../icons.jsx'
+import { Folder, Link2, Package, Factory, Eye, Download, FileText, StickyNote, AlertTriangle, CheckCircle2, Info, X, Image as ImageIcon, Paperclip, Upload, ChevronLeft, ChevronRight, Crown, Check, Pencil, Trash2, Lock, ZoomIn, ZoomOut } from '../icons.jsx'
 import { T, ST, DOC_TYPES, STAGE_DOC_TYPES, DOC_ICONS, STATUS_FLOW, DEFAULT_STAGE_NAMES, isExpiringSoon, isExpired, stageNameForDoc, fmtDate, fileUploadPropsFor, PO_INVOICE_DOC_TYPES, MEASUREMENT_LABELS, MEASUREMENT_LABEL_NAME } from '../constants.js'
 import { useApp } from '../context.jsx'
 import * as pdfjsLib from 'pdfjs-dist'
@@ -135,6 +135,8 @@ function PdfPageViewer({ bytes, onReady, allPages = false }) {
   const [pageNum, setPageNum] = useState(1)
   const [numPages, setNumPages] = useState(0)
   const [error, setError] = useState(null)
+  // Zoom for a phone, where a fitted page is too small to read (the buttons show only there, see .pdf-zoom in index.css).
+  const [zoom, setZoom] = useState(1)
 
   useEffect(() => {
     let cancelled = false
@@ -228,10 +230,17 @@ function PdfPageViewer({ bytes, onReady, allPages = false }) {
   )
 
   return (
-    <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 16, gap: 12 }}>
-      <canvas ref={canvasRef} style={{ boxShadow: '0 4px 24px rgba(0,0,0,0.4)', maxWidth: '100%' }} />
+    <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', alignItems: zoom > 1 ? 'flex-start' : 'center', padding: 16, gap: 12 }}>
+      <canvas ref={canvasRef} style={{ boxShadow: '0 4px 24px rgba(0,0,0,0.4)', ...(zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: 'none', flexShrink: 0 } : { maxWidth: '100%' }) }} />
+      <div className="pdf-zoom" style={{ display: 'none', alignItems: 'center', gap: 6, background: '#1e293b', padding: '4px 8px', borderRadius: 8, flexShrink: 0, position: 'sticky', left: 0 }}>
+        {[[ZoomOut, 'Zoom out', () => setZoom(z => Math.max(1, z - 0.5)), zoom <= 1], [ZoomIn, 'Zoom in', () => setZoom(z => Math.min(3, z + 0.5)), zoom >= 3]].map(([Icon, label, onClick, off]) => (
+          <button key={label} onClick={onClick} disabled={off} aria-label={label}
+            style={{ background: 'none', border: 'none', color: '#e2e8f0', cursor: off ? 'not-allowed' : 'pointer', opacity: off ? 0.4 : 1, width: 36, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Icon size={18} /></button>
+        ))}
+        <span style={{ color: '#94a3b8', fontSize: 12, minWidth: 36, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
+      </div>
       {numPages > 1 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#1e293b', padding: '6px 14px', borderRadius: 8, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#1e293b', padding: '6px 14px', borderRadius: 8, flexShrink: 0, position: 'sticky', left: 0 }}>
           <button onClick={() => setPageNum(p => Math.max(1, p - 1))} disabled={pageNum <= 1}
             style={{ background: 'none', border: 'none', color: '#e2e8f0', cursor: pageNum <= 1 ? 'not-allowed' : 'pointer', opacity: pageNum <= 1 ? 0.4 : 1, fontSize: 13, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 4 }}><ChevronLeft size={14} /> Prev</button>
           <span style={{ color: '#94a3b8', fontSize: 12 }}>Page {pageNum} of {numPages}</span>
@@ -334,7 +343,7 @@ export function Btn({ children, onClick, variant = 'primary', size = 'md', disab
   const sz = { sm: { p: '4px 10px', fs: 11 }, md: { p: '7px 14px', fs: 13 }, lg: { p: '10px 20px', fs: 14 } }[size] || {}
   const [hov, setHov] = useState(false)
   return (
-    <button type={type} disabled={disabled} onClick={onClick}
+    <button type={type} disabled={disabled} onClick={onClick} className="tm-btn"
       onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
       style={{ background: hov && !disabled ? v.hover : v.bg, color: v.color, border: v.border, padding: sz.p, borderRadius: 8, fontSize: sz.fs, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, whiteSpace: 'nowrap', width: block ? '100%' : undefined, transition: 'background 0.12s', fontFamily: 'inherit' }}>
       {icon && <span style={{ fontSize: (sz.fs || 13) + 1, display: 'inline-flex', alignItems: 'center', lineHeight: 0, flexShrink: 0 }}>{icon}</span>}{children}
@@ -455,9 +464,9 @@ export function DateOrNA({ value, onChange, label, placeholder, style }) {
 
 export function Tabs({ tabs, active, onChange }) {
   return (
-    <div style={{ display: 'flex', borderBottom: `1px solid ${T.border}`, gap: 0, flexShrink: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+    <div className="tm-tabs" style={{ display: 'flex', borderBottom: `1px solid ${T.border}`, gap: 0, flexShrink: 0, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
       {tabs.map(t => (
-        <button key={t.id} onClick={() => onChange(t.id)}
+        <button key={t.id} onClick={() => onChange(t.id)} className="tm-tab"
           style={{ padding: '10px 18px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: active === t.id ? T.primary : T.textMuted, borderBottom: `2px solid ${active === t.id ? T.primary : 'transparent'}`, transition: 'all 0.15s', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
           {t.label}
         </button>
@@ -1101,7 +1110,7 @@ export function DocCard({ doc, users, onGetData, stageName: stageNameProp, compa
           </div>
           </>)}
           {/* Doc body */}
-          <div style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: compact ? 'wrap' : 'nowrap' }}>
+          <div className="doc-body" style={{ padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: compact ? 'wrap' : 'nowrap' }}>
             <div style={{ width: 34, height: 34, borderRadius: T.radius.sm, background: tone ? tone.tile : '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               {hasNotes && !hasFile ? <StickyNote size={16} color={tone ? tone.fg : '#1d4ed8'} /> : <DocIcon size={16} color={tone ? tone.fg : '#1d4ed8'} />}
             </div>
@@ -1119,7 +1128,7 @@ export function DocCard({ doc, users, onGetData, stageName: stageNameProp, compa
                 )}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', ...actionRow }}>
+            <div className="doc-actions" style={{ display: 'flex', gap: 6, alignItems: 'center', ...actionRow }}>
               {hasFile ? (
                 <>
                   <Btn size="sm" variant="secondary" onClick={openFile} disabled={fetching} icon={hasExternal ? <Link2 size={13} /> : <Eye size={13} />}>{hasExternal ? 'Open Link' : 'View'}</Btn>
@@ -1181,7 +1190,7 @@ export function DocCard({ doc, users, onGetData, stageName: stageNameProp, compa
             <div style={{ fontSize: 10, color: T.textLight }}>Exp: {fmtShort(doc.expiryDate)}</div>
           </div>
         )}
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center', ...actionRow }}>
+        <div className="doc-actions" style={{ display: 'flex', gap: 6, alignItems: 'center', ...actionRow }}>
           {hasFile ? (
             <>
               <Btn size="sm" variant="secondary" onClick={openFile} disabled={fetching} icon={hasExternal ? <Link2 size={13} /> : <Eye size={13} />}>{hasExternal ? 'Open Link' : 'View'}</Btn>
@@ -1425,9 +1434,9 @@ export function Grid({ cols, gap = 14, children, style: s }) {
   return <div className={cls} style={{ display: 'grid', ...(fallback && { gridTemplateColumns: fallback }), gap, ...s }}>{children}</div>
 }
 
-export function FlexRow({ children, gap = 10, align = 'center', justify = 'flex-start', style: s, onClick }) {
+export function FlexRow({ children, gap = 10, align = 'center', justify = 'flex-start', style: s, onClick, className }) {
   return (
-    <div onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={activateOnKey(onClick)}
+    <div className={className} onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={activateOnKey(onClick)}
       style={{ display: 'flex', alignItems: align, justifyContent: justify, gap, cursor: onClick ? 'pointer' : undefined, ...s }}>
       {children}
     </div>

@@ -416,8 +416,8 @@ export function ReportingPage({ onOpen, initialMo }) {
             </FlexRow>
 
             {isOpen && g.rows.length > 0 && (
-              <div className="table-scroll">
-                <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 880 }}>
+              <div className="table-scroll rep-scroll">
+                <table className="rep-table" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 880 }}>
                   <thead>
                     <tr style={{ background: '#f8fafc' }}>
                       {['Style', 'Progress', 'AI summary', 'Delivery', ''].map(h => (
@@ -430,12 +430,12 @@ export function ReportingPage({ onOpen, initialMo }) {
                       const tone = HEALTH[r.health]
                       const multi = (r.order.assignments || []).length > 1
                       return (
-                        <tr
+                        <tr className="rep-row"
                           key={`${r.order.id}-${r.asgn.mid}`}
                           onClick={() => onOpen?.(r.order.id, r.asgn.mid)} role="button" tabIndex={0} onKeyDown={activateOnKey(() => onOpen?.(r.order.id, r.asgn.mid))}
                           style={{ borderTop: `1px solid ${T.border}`, cursor: 'pointer', background: r.health === 'blocked' || r.health === 'late' ? '#fffbfb' : 'transparent' }}
                         >
-                          <td style={{ padding: '10px 14px', minWidth: 230 }}>
+                          <td className="rep-style" style={{ padding: '10px 14px', minWidth: 230 }}>
                             <FlexRow gap={8}>
                               <ProductThumb order={r.order} size="sm" />
                               <div style={{ minWidth: 0 }}>
@@ -448,7 +448,7 @@ export function ReportingPage({ onOpen, initialMo }) {
                             </FlexRow>
                           </td>
 
-                          <td style={{ padding: '10px 14px', minWidth: 140 }}>
+                          <td className="rep-progress" style={{ padding: '10px 14px', minWidth: 140 }}>
                             <FlexRow gap={6}>
                               <Chip tone={tone}>{tone.label}</Chip>
                               <span style={{ fontSize: 11, fontWeight: 700, color: T.textMuted }}>{r.pct}%</span>
@@ -459,7 +459,7 @@ export function ReportingPage({ onOpen, initialMo }) {
                             <div style={{ fontSize: 10, color: T.textLight, marginTop: 3 }}>{r.doneCount}/{r.stages.length} steps done</div>
                           </td>
 
-                          <td style={{ padding: '10px 14px', minWidth: 300, maxWidth: 420 }}>
+                          <td className="rep-ai" style={{ padding: '10px 14px', minWidth: 300, maxWidth: 420 }}>
                             {(() => {
                               const text = rowCallout(r)
                               return (
@@ -471,7 +471,7 @@ export function ReportingPage({ onOpen, initialMo }) {
                             })()}
                           </td>
 
-                          <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
+                          <td className="rep-delivery" style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
                             <div title={r.health === 'done' ? 'Delivered on' : 'Promised to the customer'} style={{ fontSize: 12, color: T.text, fontFamily: "'JetBrains Mono',monospace" }}>{fmtDate(r.delivery.date)}</div>
                             {r.health !== 'done' && dueDates(r.order).slipped && <div title="Where the plan's Delivery step now lands" style={{ fontSize: 11, fontWeight: 700, color: T.danger }}>Expected {fmtDate(dueDates(r.order).expected)}</div>}
                             {r.health === 'done' && <div style={{ fontSize: 11, fontWeight: 700, color: T.success }}>Delivered</div>}
@@ -490,10 +490,10 @@ export function ReportingPage({ onOpen, initialMo }) {
                             )}
                           </td>
 
-                          <td style={{ padding: '10px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                            <button
+                          <td className="rep-actions" style={{ padding: '10px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <button className="tap-target"
                               onClick={e => { e.stopPropagation(); setGanttTarget({ order: r.order, asgn: r.asgn }) }}
-                              title="View timeline"
+                              title="View timeline" aria-label="View timeline"
                               style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, marginRight: 4, display: 'inline-flex', verticalAlign: 'middle', color: T.textMuted }}
                             ><Calendar size={15} /></button>
                             <Btn size="sm" variant="secondary" onClick={e => { e.stopPropagation(); onOpen?.(r.order.id, r.asgn.mid) }}>
