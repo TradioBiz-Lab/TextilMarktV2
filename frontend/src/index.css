@@ -304,6 +304,29 @@ table { border-collapse: collapse; width: 100%; }
   .global-search:focus-within { position: absolute !important; left: 12px; right: 12px; top: 9px; max-width: none !important; margin: 0 !important; z-index: 500; }
 }
 
+/* The style page's step table (AdminOrderDetail.jsx) on a phone: each step becomes a card instead of a 1000px row.
+   Line one is the number, the step, its state and the arrow; then its progress; then the dates that are set, with
+   their names. Desktop keeps the table. The cells set their padding and widths inline, hence !important. */
+@media (max-width: 640px) {
+  .tna-scroll { overflow-x: visible !important; background: none !important; }
+  .tna-table { min-width: 0 !important; display: block; }
+  .tna-table thead { display: none; }
+  .tna-table tbody { display: block; }
+  .tna-row { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 8px; row-gap: 6px; position: relative; padding: 12px 6px 12px 30px; }
+  .tna-row > td { padding: 0 !important; min-width: 0 !important; }
+  .tna-num { position: absolute; left: 8px; top: 14px; }
+  .tna-step { order: 1; flex: 1 1 0; }
+  .tna-state { order: 2; padding-top: 1px !important; }
+  .tna-more { order: 3; margin: -8px -4px -8px 0; }
+  .tna-expand-btn { min-width: 36px; min-height: 36px; display: inline-flex !important; align-items: center; justify-content: center; }
+  .tna-progress { order: 4; flex: 0 0 100%; }
+  .tna-meta { order: 5; font-size: 11px !important; }
+  .tna-meta[data-label]::before { content: attr(data-label); margin-right: 4px; font-family: 'Inter', system-ui, sans-serif; font-weight: 600; color: #94a3b8; }
+  .tna-meta > div { display: inline; margin-left: 4px; }
+  .tna-empty { display: none !important; }
+  .tna-detail, .tna-detail > td { display: block; }
+}
+
 /* ── Small mobile (≤480px) ── */
 @media (max-width: 480px) {
   .grid-responsive-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

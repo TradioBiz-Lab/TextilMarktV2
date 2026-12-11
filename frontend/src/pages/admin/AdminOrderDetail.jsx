@@ -1889,8 +1889,8 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                       {/* TNA table — one row per step, the same shape as the plan
                           the team keeps in Excel: step, owner, planned vs revised
                           end date, slippage, state. Click a row to update it. */}
-                      <div className="table-scroll" style={{ marginTop: 14 }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
+                      <div className="table-scroll tna-scroll" style={{ marginTop: 14 }}>
+                        <table className="tna-table" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>
                           <thead>
                             <tr style={{ background: '#f8fafc' }}>
                               {['#', 'Step', 'Owner', 'Start', 'Planned', 'Revised', 'Δ', 'Actual', 'State', 'Progress', ''].map(h => (
@@ -1922,10 +1922,10 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                           const canItems = caps.manageChecklist && canManageStepLists(currentUser, a, s)
                           return (
                             <Fragment key={i}>
-                            <tr onClick={() => openUpdateStage(a.mid, i)} role="button" tabIndex={0} onKeyDown={activateOnKey(() => openUpdateStage(a.mid, i))}
+                            <tr className="tna-row" onClick={() => openUpdateStage(a.mid, i)} role="button" tabIndex={0} onKeyDown={activateOnKey(() => openUpdateStage(a.mid, i))}
                               style={{ borderTop: `1px solid ${T.border}`, cursor: 'pointer', background: done ? T.successBg : (isLate || s.blocked) ? T.dangerBg : 'transparent' }}>
-                              <td style={{ padding: '8px 10px', fontSize: 10, color: T.textLight }}>{i + 1}</td>
-                              <td style={{ padding: '8px 10px', minWidth: 200 }}>
+                              <td className="tna-num" style={{ padding: '8px 10px', fontSize: 10, color: T.textLight }}>{i + 1}</td>
+                              <td className="tna-step" style={{ padding: '8px 10px', minWidth: 200 }}>
                                 <div style={{ fontSize: 12, fontWeight: 600, color: T.text }}>{s.name}</div>
                                 {s.description && <div style={{ fontSize: 10, color: T.textLight, fontStyle: 'italic' }}>{s.description}</div>}
                                 <FlexRow gap={6} style={{ marginTop: 2, flexWrap: 'wrap' }}>
@@ -1938,19 +1938,19 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                                   {(s.updates || []).length > 0 && <span style={{ fontSize: 9, color: T.textMuted, display: 'inline-flex', alignItems: 'center', gap: 2 }}><MessageCircle size={9} /> {s.updates.length}</span>}
                                 </FlexRow>
                               </td>
-                              <td style={{ padding: '8px 10px', fontSize: 11, color: T.textMuted, whiteSpace: 'nowrap' }}>
+                              <td className={`tna-meta${s.responsibleName ? '' : ' tna-empty'}`} data-label="Owner" style={{ padding: '8px 10px', fontSize: 11, color: T.textMuted, whiteSpace: 'nowrap' }}>
                                 {s.responsibleName || '—'}
                                 {s.responsibleRole === 'buyer' && <div style={{ fontSize: 9, color: T.textLight }}>buyer</div>}
                               </td>
-                              <td style={{ padding: '8px 10px', fontSize: 11, color: T.textMuted, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono',monospace" }}>{startStr}</td>
-                              <td style={{ padding: '8px 10px', fontSize: 11, color: T.textLight, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono',monospace" }}>{baseStr}</td>
-                              <td style={{ padding: '8px 10px', fontSize: 11, fontWeight: isLate ? 700 : 500, color: isLate ? T.danger : T.text, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono',monospace" }}>{etaStr}</td>
-                              <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
+                              <td className={`tna-meta${startStr.length < 4 ? ' tna-empty' : ''}`} data-label="Start" style={{ padding: '8px 10px', fontSize: 11, color: T.textMuted, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono',monospace" }}>{startStr}</td>
+                              <td className={`tna-meta${baseStr.length < 4 ? ' tna-empty' : ''}`} data-label="Planned" style={{ padding: '8px 10px', fontSize: 11, color: T.textLight, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono',monospace" }}>{baseStr}</td>
+                              <td className={`tna-meta${etaStr.length < 4 ? ' tna-empty' : ''}`} data-label="Revised" style={{ padding: '8px 10px', fontSize: 11, fontWeight: isLate ? 700 : 500, color: isLate ? T.danger : T.text, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono',monospace" }}>{etaStr}</td>
+                              <td className={`tna-meta${variance == null || variance === 0 ? ' tna-empty' : ''}`} style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
                                 {variance == null || variance === 0
                                   ? <span style={{ fontSize: 10, color: T.textLight }}>—</span>
                                   : <span style={{ fontSize: 10, fontWeight: 800, color: variance > 0 ? T.danger : T.success }}>{variance > 0 ? '+' : ''}{variance}d</span>}
                               </td>
-                              <td style={{ padding: '8px 10px', fontSize: 11, color: T.textMuted, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono',monospace" }}>
+                              <td className={`tna-meta${s.actualEnd ? '' : ' tna-empty'}`} data-label="Actual" style={{ padding: '8px 10px', fontSize: 11, color: T.textMuted, whiteSpace: 'nowrap', fontFamily: "'JetBrains Mono',monospace" }}>
                                 {s.actualEnd ? fmtDate(s.actualEnd) : '—'}
                                 {(() => {
                                   const av = stageActualVariance(s)
@@ -1961,16 +1961,16 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                                   ) : null
                                 })()}
                               </td>
-                              <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
+                              <td className="tna-state" style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>
                                 <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 4, background: stateTone.bg, color: stateTone.fg }}>{stateTone.label}</span>
                               </td>
-                              <td style={{ padding: '8px 10px', minWidth: 120 }}>
+                              <td className="tna-progress" style={{ padding: '8px 10px', minWidth: 120 }}>
                                 <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 3 }}>{stageProgressLabel(s)}</div>
                                 <div style={{ height: 4, background: '#e2e8f0', borderRadius: 2, overflow: 'hidden' }}>
                                   <div style={{ height: 4, background: done ? T.success : isLate ? T.danger : T.primary, borderRadius: 2, width: `${pct}%` }} />
                                 </div>
                               </td>
-                              <td style={{ padding: '8px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                              <td className="tna-more" style={{ padding: '8px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                                 {caps.editPlan && !s.isDelivery && (
                                   <span style={{ display: 'inline-flex', gap: 2, marginRight: 6, verticalAlign: 'middle' }}>
                                     {[['up', i === 0, ChevronUp], ['down', !stages[i + 1] || !!stages[i + 1].isDelivery, ChevronDown]].map(([dir, off, Icon]) => (
@@ -1982,14 +1982,14 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
                                     ))}
                                   </span>
                                 )}
-                                <button onClick={e => { e.stopPropagation(); setExpandedStage(rowExpanded ? null : rowKey) }} onKeyDown={e => e.stopPropagation()}
+                                <button className="tna-expand-btn" aria-label={rowExpanded ? `Hide ${s.name} updates` : `Show ${s.name} updates`} onClick={e => { e.stopPropagation(); setExpandedStage(rowExpanded ? null : rowKey) }} onKeyDown={e => e.stopPropagation()}
                                   style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2 }}>
                                   <span style={{ color: T.textMuted, display: 'inline-flex', transition: 'transform 0.15s', transform: rowExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}><ChevronRight size={14} /></span>
                                 </button>
                               </td>
                             </tr>
                             {rowExpanded && (
-                              <tr>
+                              <tr className="tna-detail">
                                 <td colSpan={11} style={{ padding: 0, background: '#f8fafc', borderTop: `1px solid ${T.border}` }}>
                                 <div onClick={e => e.stopPropagation()} style={{ padding: '12px 16px', cursor: 'default' }}>
                                   {s.blocked && s.blockedReason && (
