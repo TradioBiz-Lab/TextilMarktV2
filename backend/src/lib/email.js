@@ -107,7 +107,10 @@ export async function sendEmail({ to, subject, html }) {
   const results = []
   for (const recipient of recipients) {
     try {
-      results.push(await resend.emails.send({ from: FROM, to: [recipient], subject, html }))
+      const result = await resend.emails.send({ from: FROM, to: [recipient], subject, html })
+      // Resend answers a refusal (bad key, unverified domain, limit) as { error } instead of throwing: say so, or it is silent.
+      if (result?.error) console.error(`[Email refused] To: ${recipient}, Subject: ${subject}`, result.error.name || '', result.error.message || result.error)
+      results.push(result)
     } catch (err) {
       console.error(`[Email failed] To: ${recipient}, Subject: ${subject}`, err.message)
       results.push(null)

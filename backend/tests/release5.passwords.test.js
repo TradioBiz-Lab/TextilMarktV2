@@ -9,6 +9,7 @@ import { startServer, stopServer, as, req } from './helpers/client.js'
 import { makeMaster, makeBuyer } from './helpers/factories.js'
 import { setMailerForTests } from '../src/lib/email.js'
 import { User } from '../src/models/User.js'
+import { AuditLog } from '../src/models/AuditLog.js'
 
 before(async () => { await startTestDb(); await startServer() })
 after(async () => { await stopServer(); await stopTestDb() })
@@ -51,6 +52,19 @@ describe('forgotten password', () => {
     await req('POST', '/api/auth/forgot-password', { body: { email: 'gone@brand.test' } })
     await new Promise(r => setTimeout(r, 20))
     assert.equal(sent.length, 0)
+  })
+
+  test('the Audit Log says whether the reset email was accepted or refused, and why', async () => {
+    const buyer = await makeBuyer({ email: 'ana@brand.test' })
+    const entries = async () => { await new Promise(r => setTimeout(r, 40)); return AuditLog.find({ byUser: buyer._id }).sort({ _id: 1 }).lean() }
+    setMailerForTests(fakeMailer)
+    await req('POST', '/api/auth/forgot-password', { body: { email: 'ana@brand.test' } })
+    assert.deepEqual((await entries()).map(e => e.action), ['Password Reset Requested'])
+    setMailerForTests({ emails: { send: async () => ({ data: null, error: { name: 'validation_error', message: 'The tradiobiz.com domain is not verified.' } }) } })
+    await req('POST', '/api/auth/forgot-password', { body: { email: 'ana@brand.test' } })
+    const last = (await entries()).at(-1)
+    assert.equal(last.action, 'Password Reset Email Failed')
+    assert.match(last.detail, /ana@brand\.test.*domain is not verified/)
   })
 
   test('with no email set up the answer says so', async () => {

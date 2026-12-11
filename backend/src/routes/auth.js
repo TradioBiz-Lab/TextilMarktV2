@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import rateLimit from 'express-rate-limit'
 import crypto from 'node:crypto'
-import { sendEmail, emailConfigured, emailPasswordResetLink } from '../lib/email.js'
+import { sendEmail, emailConfigured, emailSent, emailPasswordResetLink } from '../lib/email.js'
 import { User, AuditLog } from '../db/index.js'
 import { requireAuth } from '../middleware/auth.js'
 import { viewAsFlags } from './viewAs.js'  // sandbox-only, see viewAs.js
@@ -229,8 +229,12 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
       user.resetTokenExpires = new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000)
       await user.save()
       // Not awaited: how long the send takes must not tell an outsider that the account exists.
+      // The Audit Log says whether the email was accepted, so a refused one does not look like a slow one.
       sendEmail(emailPasswordResetLink({ name: user.name, email: user.email, token }))
-      AuditLog.create({ byUser: user._id, action: 'Password Reset Requested', detail: `Reset link emailed to ${user.email}` }).catch(err => console.error('[auth] Audit log failed:', err))
+        .then(result => emailSent(result)
+          ? AuditLog.create({ byUser: user._id, action: 'Password Reset Requested', detail: `Reset link emailed to ${user.email}` })
+          : AuditLog.create({ byUser: user._id, action: 'Password Reset Email Failed', detail: `The reset link to ${user.email} was not sent: ${String(result?.error?.message || 'the email service gave no answer').slice(0, 300)}` }))
+        .catch(err => console.error('[auth] Audit log failed:', err))
     }
     res.json({ ok: true, emailEnabled: enabled })
   } catch (err) {
