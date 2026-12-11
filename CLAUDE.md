@@ -217,7 +217,7 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
   Every route that returns an order must go through `enrichFor(order, req)`, never a bare
   `enrichOrder(order)`, or a manufacturer's write response leaks every other split.
   Manufacturers also cannot write plan fields (`eta`, `startDate`, `totalUnits`, `kind`,
-  `responsibleId`, `description`); `PLAN_ONLY_STAGE_KEYS` in `routes/orders.js` is the gate.
+  `responsibleId`, `description`); `PLAN_ONLY_STAGE_KEYS` in `routes/orders.js` is the gate. One exception (Ankit, 11 Dec 2026): a manufacturer may move a step's revised end date (`eta`) on its own split, through the `/eta` route only and nothing else in that request (`etaRouteAccess`); Tradio's admins are notified.
   Two factories on one style must not see each other's work: a manufacturer's file on a style is always filed under its own
   split (`mfrId` is forced in `routes/documents.js`), and the floor feed (`routes/floor.js`) shows a factory only its own messages.
   **A customer is never told which factory makes its styles** (Ankit, 4 Nov 2026): `enrichOrder(..., { forBuyer })` sends a
@@ -357,6 +357,7 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
 
 ## Conventions / gotchas for future work
 - `category` on Order is free-text (not enum) — don't add enum validation back.
+- **Kriyaa's replies are plain text.** The model is told not to use markdown but sometimes does, so `/api/assistant/chat` and Ask the SOP pass the reply through `plainText` (`lib/plainText.js`).
 - **Email to customers and factories is escalations only** (plus the account emails they need to get in: account
   created, password reset, the self-service reset link). Everything else they hear about is an in-app notification.
   When `RESEND_API_KEY` is unset, Reset PW hands the master the temporary password once, and the forgot-password

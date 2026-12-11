@@ -117,6 +117,22 @@ describe('stage writes — who may write', () => {
     assert.equal(status, 403)
   })
 
+  test('a factory may move only the end date of a step on its own split, and Tradio is told', async () => {
+    const { admin, mfrA, mfrB } = await arrangeSplit()
+    const url = id => `/api/orders/${ORDER_ID}/assignments/${id}/stages/0/eta`
+    const moved = await as(mfrA).post(url(mfrA._id), { eta: '2027-12-31' })
+    assert.equal(moved.status, 200, JSON.stringify(moved.body))
+    assert.equal(moved.body.assignments[0].stages[0].eta, '2027-12-31')
+    const { Notification } = await import('../src/models/Notification.js')
+    const told = await Notification.findOne({ toUser: admin._id, orderId: ORDER_ID, msg: /end date/ }).lean()
+    assert.match(told?.msg || '', /moved the end date of .* to 2027-12-31/)
+
+    assert.equal((await as(mfrA).post(url(mfrB._id), { eta: '2027-12-31' })).status, 403)          // another factory's split
+    assert.equal((await as(mfrA).post(url(mfrA._id), { startDate: '2027-01-01' })).status, 403)    // start date stays Tradio's
+    assert.equal((await as(mfrA).post(url(mfrA._id), { eta: '2027-12-30', baselineEta: '2027-01-01' })).status, 403)
+    assert.equal((await as(mfrA).post(url(mfrA._id), { eta: 'NA' })).status, 400)
+  })
+
   test('only a master admin may override', async () => {
     const { api, masterApi, mfrA } = await arrangeSplit()
     const url = `/api/orders/${ORDER_ID}/assignments/${mfrA._id}/stages/0`

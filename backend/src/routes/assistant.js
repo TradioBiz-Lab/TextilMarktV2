@@ -14,6 +14,7 @@ const router = Router()
 const skipInTest = () => process.env.NODE_ENV === 'test'
 
 import { noteAssistantProblem } from '../lib/voiceStatus.js'
+import { plainText } from '../lib/plainText.js'
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5'
 // Room for one answer. The current models think before they answer and that thinking counts against this limit, so it
 // is set well above what a reply needs: at 4096 a newer model could run out mid-answer.
@@ -961,7 +962,7 @@ router.post('/chat', requireAuth, assistantLimiter, async (req, res) => {
   }
 
   // `usage` is the token count of this turn, for comparing what models cost; the page ignores it.
-  res.json({ reply: finalText, mutated, usage })
+  res.json({ reply: plainText(finalText), mutated, usage })
 })
 
 export default router

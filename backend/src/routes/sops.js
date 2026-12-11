@@ -12,6 +12,7 @@ import { COORDINATOR_ROLE } from '../lib/coordinator.js'
 import { readSopText } from '../lib/ai/extract.js'
 import crypto from 'node:crypto'
 import { saveFile, loadFile, removeFile, fromDataUrl, fileDriverName, fileStoreProblem } from '../lib/fileStore.js'
+import { plainText } from '../lib/plainText.js'
 
 // A customer's SOP (see models/CustomerSop.js). Read by Tradio, by a factory that makes one of the customer's styles,
 // by a coordinator allocated to such a factory, and (since 10 Dec 2026, Ankit's call) by the customer itself: its own SOP
@@ -89,7 +90,7 @@ async function askModel({ text, customer, question, lang }) {
   return plainAnswer((res.content || []).filter(b => b.type === 'text').map(b => b.text).join(''))
 }
 // The answer is shown as plain text on his phone: markdown the model adds anyway (bold, headings) would show as marks.
-export const plainAnswer = s => String(s || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/^#{1,6}\s+/gm, '').trim()
+export const plainAnswer = plainText
 const askLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false, validate: false,
   keyGenerator: req => String(req.user?.id || req.ip), skip: () => process.env.NODE_ENV === 'test',

@@ -25,6 +25,8 @@ export function capsFor(user) {
     createOrders: isAdmin, editOrders: isAdmin, deleteOrders: isAdmin, assignManufacturers: isAdmin,
     // Planning (dates, stages, TNA import) is the coordinator's
     editPlan: isAdmin, overrideStage: isMaster,
+    // A factory moves the revised end date of a step on its own split; nothing else in the plan (Ankit, 11 Dec 2026).
+    editRevisedEnd: isAdmin || isMfr,
     // Shipping the daily work
     manageMaterials: isAdmin || isMfr, manageChecklist: isAdmin || isMfr,
     uploadStageEvidence: isAdmin || isMfr,

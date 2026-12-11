@@ -1835,7 +1835,19 @@ router.post('/:orderId/assignments/:mfrId/stages/:stageIndex', requireAuth, upda
 // of `eta`/`startDate` in the body — only the fields actually present get updated, so a
 // partial update never silently nulls out the other date (both are required, never blank,
 // once an order is created).
-router.post('/:orderId/assignments/:mfrId/stages/:stageIndex/eta', requireAuth, requireAdmin, updateLimiter, async (req, res) => {
+// A factory may move only the revised end date of a step on its own split (Ankit, 11 Dec 2026); everything else here is
+// Tradio's. Tradio's admins are told when it does.
+const etaRouteAccess = (req, res, next) => {
+  if (req.user.role === 'admin') return next()
+  if (req.user.role !== 'manufacturer') return res.status(403).json({ error: 'Admin only' })
+  if (String(req.user.id) !== String(req.params.mfrId)) return res.status(403).json({ error: 'Forbidden' })
+  const keys = Object.keys(req.body || {})
+  if (keys.length !== 1 || keys[0] !== 'eta') return res.status(403).json({ error: 'A factory can change only the end date of a step' })
+  if (typeof req.body.eta !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(req.body.eta)) return res.status(400).json({ error: 'Give the end date as a date' })
+  next()
+}
+
+router.post('/:orderId/assignments/:mfrId/stages/:stageIndex/eta', requireAuth, etaRouteAccess, updateLimiter, async (req, res) => {
   try {
     const { orderId, mfrId } = req.params
     if (!mongoose.Types.ObjectId.isValid(mfrId))
@@ -2086,6 +2098,10 @@ router.post('/:orderId/assignments/:mfrId/stages/:stageIndex/eta', requireAuth, 
     })
     if (hasResponsibleId && responsibleId && String(responsibleId) !== String(currentStage.responsibleId || ''))
       await notifyNewOwners(orderId, req.user, [{ userId: responsibleId, stageName }])
+    if (req.user.role === 'manufacturer' && hasEta && eta !== currentStage.eta) {
+      const factory = (await User.findById(req.user.id, 'company').lean())?.company || req.user.name
+      await notify(await adminIds(), { type: 'status', msg: `${factory} moved the end date of ${stageName} on ${orderId} to ${eta}`, orderId }, { exceptUserId: req.user.id })
+    }
 
     res.json(enrichFor(order, req))
   } catch (err) {

@@ -203,7 +203,7 @@ export function QuickStageModal({ orderId, mfrId, stageIndex, onClose, onOpenOrd
   const notStarted = stageStatusOf(stage) === 'not_started' && !((stage.unitsDone || 0) > 0)
   const canEditPlanned = isMaster || (currentUser?.role === 'admin' && caps.editPlan && notStarted)
   const datesDirty = (caps.editPlan && !!startDraft && startDraft !== dateToInput(stage.startDate))
-    || etaDraft !== dateToInput(stage.eta)
+    || (caps.editRevisedEnd && etaDraft !== dateToInput(stage.eta))
     || (canEditPlanned && baselineEtaDraft !== dateToInput(stage.baselineEta))
     || (isMaster && !!actualEndDraft && actualEndDraft !== dateToInput(stage.actualEnd))
   // A customer may only set status on a stage assigned to them, never close a quantity stage.
@@ -304,7 +304,7 @@ export function QuickStageModal({ orderId, mfrId, stageIndex, onClose, onOpenOrd
   const saveEta = async () => {
     const dates = {}
     if (caps.editPlan && startDraft && startDraft !== dateToInput(stage.startDate)) dates.startDate = startDraft
-    if (etaDraft !== dateToInput(stage.eta)) dates.eta = etaDraft === 'NA' ? 'NA' : (etaDraft || null)
+    if (caps.editRevisedEnd && etaDraft !== dateToInput(stage.eta)) dates.eta = etaDraft === 'NA' ? 'NA' : (etaDraft || null)
     // The planned end: any admin until the step starts, the master admin at any time (the server checks the same).
     if (canEditPlanned && baselineEtaDraft !== dateToInput(stage.baselineEta)) {
       dates.baselineEta = baselineEtaDraft === 'NA' ? 'NA' : (baselineEtaDraft || null)
@@ -422,7 +422,7 @@ export function QuickStageModal({ orderId, mfrId, stageIndex, onClose, onOpenOrd
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12 }}>
                 {cell('Start', 'From this day it shows in Action Items.', startDraft, setStartDraft, caps.editPlan, stage.startDate)}
                 {cell('Planned end', canEditPlanned ? (isMaster ? undefined : 'Can be corrected until the step starts.') : (caps.editPlan ? 'Fixed once the step started. Use the revised end.' : undefined), baselineEtaDraft, setBaselineEtaDraft, canEditPlanned, stage.baselineEta)}
-                {cell('Revised end', caps.editPlan ? 'Move this when the plan slips.' : undefined, etaDraft, setEtaDraft, caps.editPlan, stage.eta)}
+                {cell('Revised end', caps.editPlan ? 'Move this when the plan slips.' : caps.editRevisedEnd ? 'Move this when the plan slips. Tradio is told.' : undefined, etaDraft, setEtaDraft, caps.editRevisedEnd, stage.eta)}
                 {cell(av != null && av !== 0 ? `Actual end (${av > 0 ? '+' : ''}${av}d)` : 'Actual end', isMaster ? undefined : 'Set when the step is done.', actualEndDraft, setActualEndDraft, isMaster, stage.actualEnd, { na: false })}
               </div>
             )
@@ -434,7 +434,7 @@ export function QuickStageModal({ orderId, mfrId, stageIndex, onClose, onOpenOrd
                 ? <span style={{ fontSize: 11, color: v > 0 ? T.danger : T.success, fontWeight: 700 }}>{v > 0 ? '+' : ''}{v}d against the planned end</span>
                 : <span />
             })()}
-            {caps.editPlan && <Btn size="sm" disabled={savingEta || !datesDirty} onClick={saveEta}>{savingEta ? 'Saving…' : 'Save dates'}</Btn>}
+            {caps.editRevisedEnd && <Btn size="sm" disabled={savingEta || !datesDirty} onClick={saveEta}>{savingEta ? 'Saving…' : 'Save dates'}</Btn>}
           </FlexRow>
         </div>
 
