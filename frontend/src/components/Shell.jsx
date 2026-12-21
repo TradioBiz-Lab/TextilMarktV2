@@ -1,6 +1,6 @@
 import { Logo } from './Brand.jsx'
 import { useState, useEffect } from 'react'
-import { Home, ClipboardList, ListChecks, Folder, ShieldCheck, Package, History, Users, Bell, Menu, ChevronsLeft, WifiOff, Check, BarChart3, Bot, Hexagon, Inbox, Factory, MapPin, Languages, CheckCircle2, LogOut, Camera } from '../icons.jsx'
+import { Home, ClipboardList, ListChecks, Folder, ShieldCheck, Package, History, Users, Bell, Menu, ChevronsLeft, WifiOff, Check, BarChart3, Bot, Hexagon, Inbox, Factory, MapPin, Languages, CheckCircle2, LogOut, Camera, CalendarClock } from '../icons.jsx'
 import { t, langOf } from '../coordinatorText.js'
 import { timeIST } from '../visits.js'
 import { T } from '../constants.js'
@@ -90,6 +90,7 @@ export function Shell({ view, setView, children, onOpenOrder }) {
     ...(capsFor(user).seePartners ? [{ id: 'partners', icon: Factory, label: 'Partners' }] : []),
     ...(capsFor(user).seeFieldUpdates ? [{ id: 'field_updates', icon: Camera, label: 'Field Updates', badge: fieldWaiting }] : []),
     ...(capsFor(user).seeVisits ? [{ id: 'visits', icon: MapPin, label: 'Factory Visits' }] : []),
+    ...(capsFor(user).seeQcBooking ? [{ id: 'qc_booking', icon: CalendarClock, label: 'QC Booking' }] : []),
     ...(user.role === 'admin' && user.adminType === 'master' ? [{ id: 'users', icon: Users, label: 'User Setup' }] : []),
   ]
 

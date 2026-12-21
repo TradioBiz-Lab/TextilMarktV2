@@ -38,6 +38,7 @@ import fieldUpdatesRouter from './routes/fieldUpdates.js'
 import measurementsRouter from './routes/measurements.js'
 import sopsRouter from './routes/sops.js'
 import testFormsRouter from './routes/testForms.js'
+import qcBookingsRouter from './routes/qcBookings.js'
 
 // ── Validate required env vars at startup ──────────────────────────────────
 const isProd = process.env.NODE_ENV === 'production'
@@ -199,6 +200,7 @@ app.use('/api/field-updates', fieldUpdatesRouter)
 app.use('/api/measurements', measurementsRouter)
 app.use('/api/sops', sopsRouter)
 app.use('/api/test-forms', testFormsRouter)
+app.use('/api/qc-bookings', qcBookingsRouter)
 
 // ── Health check ────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {

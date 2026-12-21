@@ -1123,6 +1123,29 @@ them (`routes/testForms.js`, `/api/test-forms`).
 | `uploadedBy`, `uploadedByName` | ObjectId, String | Who added it. |
 | `createdAt`, `updatedAt` | Date | Timestamps. |
 
+## 18. `qcbookings` (final inspections booked with a customer's QA team)
+
+A final inspection (FI) Tradio books with the customer's QA team, from the QC Booking tab (`routes/qcBookings.js`,
+`/api/qc-bookings`, Tradio admins only). The app fills the customer's Inspection Request form from
+`backend/src/assets/inspection-request-form.xlsx` (the Neo Brands form for Cocoblu; other customers get the same layout
+with their own name and no logo) and writes an .eml draft with the form attached (`lib/qcBooking.js`). Nothing is emailed.
+Never deleted: a cancelled booking keeps its record.
+
+| Field | Type | Notes |
+|---|---|---|
+| `buyerId` | ObjectId -> users | The customer. All styles of one booking belong to it. |
+| `slotDate`, `slotTime` | String | `YYYY-MM-DD` and `HH:MM` (24 hour), the slot asked for. |
+| `lines[]` | Array | One per style and factory, as sent: `orderId`, `mfrId`, `factoryName`, `factoryAddress`, `factoryPhone`, `poNumber`, `styleNumber`, `description`, `orderQty`, `offeredQty`, `ppSample`, `fpt`, `gpt`, `trimCard`, `bkStatus`, `remarks`. Style and factory facts are read by the server; the rest is what the admin typed. |
+| `to`, `cc` | [String] | Addresses on the draft. |
+| `subject`, `body` | String | The draft's subject and words. |
+| `status` | `booked` / `cancelled` | |
+| `createdBy`, `createdByName` | ObjectId, String | Who booked. |
+| `cancelledAt`, `cancelledByName` | Date, String | Set on cancel. |
+| `createdAt`, `updatedAt` | Date | Timestamps. |
+
+`qcbookingcontacts`: one per customer (`buyerId`, unique), its saved `to` and `cc` for the next booking. Each booking saves
+its own list back, without the factories' addresses (those are added per booking).
+
 ## Relationships Diagram
 
 ```

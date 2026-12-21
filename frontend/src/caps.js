@@ -55,6 +55,8 @@ export function capsFor(user) {
     seeUsers: isAdmin, seeAudit: isAdmin, seePartners: isAdmin /* the Partner Directory: Tradio's sourcing CRM, admins only (the server enforces it) */, seeReviewQueue: false /* retired until the WhatsApp integration; set to isAdmin to bring it back */, seeRibbonsAdmin: isAdmin, seeBuyerRequests: isAdmin,
     // Factory visits: a coordinator checks in and out; admins read who was where and when.
     checkInAtFactories: isCoord, seeVisits: isAdmin,
+    // QC Booking: Tradio books a final inspection with the customer's QA team (Ankit, 21 Dec 2026; the server enforces it).
+    seeQcBooking: isAdmin,
     // Updates from the floor: a coordinator sends them (photos, voice, words on a step); admins read and act on them.
     sendFieldUpdates: isCoord, seeFieldUpdates: isAdmin,
   }

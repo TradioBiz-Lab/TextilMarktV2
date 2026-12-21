@@ -42,7 +42,9 @@ import { MeasuredSection } from '../quality/MeasureSheet.jsx'
 // Bulk Edit row: step, start, end, responsible, target qty, description, evidence, NA / Undo.
 const BULK_EDIT_COLS = '170px 168px 168px 150px 78px minmax(120px, 1fr) 30px 64px'
 
-export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onInitialStageUsed, onOpenMo, onOpenOrder, onBack }) {
+// qcView: the style as the QC Booking page shows it (pages/admin/QcBookingPage.jsx): the summary and its papers, without the
+// plan (no TNA tabs, no split picker, no Back button). Admins only.
+export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onInitialStageUsed, onOpenMo, onOpenOrder, onBack, qcView = false }) {
   const { currentUser, orders, masterOrders, docs, users, loading, updateAssignment, updateStage, uploadDoc, getDocData, refreshOrders, refreshDocs, editOrder, deleteOrder, startPlan,
     addStageUpdate, addStageMaterial, updateStageMaterial, removeStageMaterial,
     addStageItem, updateStageItem, removeStageItem, addAssignment, reassignAssignment, insertStage, moveStage, bulkUpdateStages, escalateOrder } = useApp()
@@ -862,7 +864,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
         {caps.isCoord && <CoordinatorOrderTop order={order} factoryId={effectiveMid || initialMid} onNextProduct={onBack} detailsOpen onToggleDetails={() => setCoordDetails(false)} />}
         {/* ── Page header: identity + actions ── */}
         <FlexRow style={{ flexWrap: 'wrap' }} gap={10}>
-          <Btn variant="secondary" size="sm" onClick={onBack} icon={<ArrowLeft size={13} />}>Back</Btn>
+          {!qcView && <Btn variant="secondary" size="sm" onClick={onBack} icon={<ArrowLeft size={13} />}>Back</Btn>}
           {order.masterOrderId && onOpenMo && (() => {
             const mo = (masterOrders || []).find(m => m.id === order.masterOrderId)
             return (
@@ -1315,7 +1317,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
       }} />
   )
 
-  if (caps.isCoord && !coordDetails) {
+  if (caps.isCoord && !coordDetails && !qcView) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div><Btn variant="secondary" size="sm" onClick={onBack} icon={<ArrowLeft size={13} />}>{coordT('back', coordLang(currentUser))}</Btn></div>
@@ -1324,7 +1326,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
     )
   }
 
-  if ((order.assignments?.length || 0) === 0) {
+  if ((order.assignments?.length || 0) === 0 && !qcView) {
     return (
       <div>
         {promoteModal}
@@ -1386,7 +1388,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
   }
 
   // ── Assignment picker ──
-  if (!effectiveMid && order.assignments?.length > 1) {
+  if (!effectiveMid && order.assignments?.length > 1 && !qcView) {
     return (
       <div>
         {uploadModals}
@@ -1770,8 +1772,8 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
 
       {renderSummary({ unassigned: false })}
 
-      {/* ── Tabs ── */}
-      <Card pad={false} style={{ marginTop: 16 }}>
+      {/* ── Tabs ── (not on the QC Booking page, which shows the style without its plan) */}
+      {!qcView && <Card pad={false} style={{ marginTop: 16 }}>
         <Tabs tabs={tabs} active={tab} onChange={setTab} />
         <div className="tab-panel" style={{ padding: '20px 22px' }}>
 
@@ -2159,7 +2161,7 @@ export function AdminOrderDetail({ orderId, initialMid, initialStage = null, onI
           )}
 
         </div>
-      </Card>
+      </Card>}
     </div>
   )
 }

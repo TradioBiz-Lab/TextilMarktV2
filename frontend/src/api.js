@@ -227,6 +227,15 @@ export const testFormsApi = {
   remove: id => api.post(`/test-forms/${id}/delete`),
 }
 
+// QC booking (admins): a final inspection booked with the customer's QA team; the form and email draft come back as files.
+export const qcBookingsApi = {
+  prefill: orderIds => api.get('/qc-bookings/prefill', { params: { orderIds: orderIds.join(',') } }),
+  list: () => api.get('/qc-bookings'),
+  create: body => api.post('/qc-bookings', body),
+  files: id => api.get(`/qc-bookings/${id}/files`, { timeout: 60000 }),
+  cancel: id => api.post(`/qc-bookings/${id}/cancel`),
+}
+
 export const sopsApi = {
   get: orderId => api.get('/sops', { params: { orderId } }),
   file: (orderId, lang = 'en') => api.get('/sops/file', { params: { orderId, ...(lang === 'hi' ? { lang } : {}) }, timeout: 60000 }),

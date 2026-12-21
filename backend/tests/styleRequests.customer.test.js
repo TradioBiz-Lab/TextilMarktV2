@@ -194,8 +194,8 @@ describe('Tradio adds a replen directly', () => {
     const spec = await as(master).post('/api/documents', { type: 'measurements', name: 'Spec', orderId: null, measurementLabel: 'pp_approval', dataUrl: `data:${XLSXT};base64,${Buffer.from('PK').toString('base64')}`, fileName: 'spec.xlsx', mimeType: XLSXT })
     assert.equal(spec.status, 201, JSON.stringify(spec.body))
     const r = await as(master).post('/api/style-requests/direct-replen', { masterOrderId: replenMo._id, items: [
-      { sourceOrderId: 'SRC-1', colours: ['Navy'], quantity: 800, delivery: '2026-12-20', docIds: [spec.body.id] },
-      { sourceOrderId: 'SRC-2', delivery: '2027-01-05' },
+      { sourceOrderId: 'SRC-1', colours: ['Navy'], quantity: 800, delivery: '2030-12-20', docIds: [spec.body.id] },
+      { sourceOrderId: 'SRC-2', delivery: '2031-01-05' },
     ] })
     assert.equal(r.status, 201, JSON.stringify(r.body))
     assert.equal(r.body.created.length, 2)
@@ -211,9 +211,9 @@ describe('Tradio adds a replen directly', () => {
     const other = await makeBuyer()
     const otherMo = await makeMasterOrder({ buyerId: other._id, createdBy: master._id })
     const send = (who, body) => as(who).post('/api/style-requests/direct-replen', body)
-    assert.equal((await send(buyer, { masterOrderId: mo._id, items: [{ sourceOrderId: 'SRC-1', delivery: '2026-12-20' }] })).status, 403)
-    assert.equal((await send(master, { items: [{ sourceOrderId: 'SRC-1', delivery: '2026-12-20' }] })).status, 400)
-    const wrong = await send(master, { masterOrderId: otherMo._id, items: [{ sourceOrderId: 'SRC-1', delivery: '2026-12-20' }] })
+    assert.equal((await send(buyer, { masterOrderId: mo._id, items: [{ sourceOrderId: 'SRC-1', delivery: '2030-12-20' }] })).status, 403)
+    assert.equal((await send(master, { items: [{ sourceOrderId: 'SRC-1', delivery: '2030-12-20' }] })).status, 400)
+    const wrong = await send(master, { masterOrderId: otherMo._id, items: [{ sourceOrderId: 'SRC-1', delivery: '2030-12-20' }] })
     assert.equal(wrong.status, 400)
     assert.match(wrong.body.error, /customer/)
     assert.equal((await send(master, { masterOrderId: mo._id, items: [{ sourceOrderId: 'SRC-1' }] })).status, 400)

@@ -187,6 +187,11 @@ docs/MIGRATION_PLAN.md # Zoho Catalyst migration plan and status
   11 Dec 2026) are kept once per customer and listed under "Blank forms" at the top of every one of its styles' Test Reports
   folder (`components/TestForms.jsx`), to download. Readers are the SOP's (`maySee` in routes/sops.js); Tradio's admins add
   and remove them there. Excel, Word or PDF, through the file store.
+- **QC Booking** (Ankit, 21 Dec 2026). An admin-only tab (`pages/admin/QcBookingPage.jsx`, `routes/qcBookings.js`, `QcBooking`):
+  pick styles of one customer, see what the inspector will check (Locked Measurement, size breakup, Final QC measurements, FPT
+  and GPT reports; the style itself is `AdminOrderDetail` with `qcView`, which hides the plan), choose a date and time, and
+  submit. The booking is saved and an .eml draft downloads with the customer's Inspection Request form attached
+  (`lib/qcBooking.js`, template in `backend/src/assets/`). The app sends no email. To and CC are saved per customer.
 - **Size breakup.** A style's pieces per colour and size (`Order.sizeBreakup`, rules in `lib/sizeBreakup.js`, the grid and
   its editor in `components/SizeBreakup.jsx`, pure helpers in `frontend/src/sizeBreakup.js`). Sizes are typed per style, so
   there is no fixed list. Tradio sets it on any style and a customer on its own (`POST /api/orders/:id/size-breakup`,
